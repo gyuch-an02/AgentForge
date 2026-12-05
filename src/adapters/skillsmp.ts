@@ -6,7 +6,9 @@
 //     category one of the 12 marketplace categories (filter)
 //     sortBy   "stars" | "recent"
 //     page     1-based
-//     limit    page size (max 100)
+//     limit    page size (max 50 — the API lowered it from 100 and now answers
+//              INVALID_LIMIT / HTTP 400 above that; re-check openapi.json if
+//              every request starts failing with 400)
 //
 // Response: { success, data: { skills: [...] }, meta }
 // Each hit: { id, name, author, description, githubUrl, skillUrl, stars, updatedAt }
@@ -48,7 +50,12 @@ const CATEGORY_SEEDS: { category: string; q: string }[] = [
   { category: "Blockchain", q: "blockchain" },
 ];
 
-const PER_PAGE = 100; // marketplace max
+const PER_PAGE = 50; // marketplace max (was 100 until the API tightened it)
+// Anonymous quota is small; a workflow that asks for hundreds of requests with
+// no token just draws a wall of 429s. Cap it regardless of the env knob.
+const ANON_REQUEST_CAP = 60;
+// Once the quota is gone, every further request is a wasted 3-7s sleep.
+const MAX_CONSECUTIVE_429 = 3;
 // A typo'd env value (Number("garbage") → NaN) would make every loop bound
 // false and silently fetch ZERO pages — warn and fall back instead.
 function envInt(name: string, fallback: number): number {
@@ -63,7 +70,9 @@ function envInt(name: string, fallback: number): number {
 }
 const MAX_PAGES_PER_SEED = envInt("OMAKASE_SKILLSMP_MAX_PAGES_PER_SEED", 2);
 const DEFAULT_REQUEST_BUDGET = process.env["CLAUDE_OMAKASE_SKILLSMP_TOKEN"] ? 180 : 36;
-const MAX_REQUESTS = envInt("OMAKASE_SKILLSMP_MAX_REQUESTS", DEFAULT_REQUEST_BUDGET);
+const MAX_REQUESTS = process.env["CLAUDE_OMAKASE_SKILLSMP_TOKEN"]
+  ? envInt("OMAKASE_SKILLSMP_MAX_REQUESTS", DEFAULT_REQUEST_BUDGET)
+  : Math.min(envInt("OMAKASE_SKILLSMP_MAX_REQUESTS", DEFAULT_REQUEST_BUDGET), ANON_REQUEST_CAP);
 
 // Spacing between requests to stay under the documented rate limit (authenticated
 // 30/min → 1 per 2s; anonymous 10/min → 1 per 6s). Without this the adapter fires
@@ -163,15 +172,23 @@ export async function fetch(): Promise<Entry[]> {
   const headers = buildHeaders();
   const bySource = new Map<string, Entry>();
   let requests = 0;
+  let consecutive429 = 0;
 
-  for (const seed of seedJobs()) {
+  seeds: for (const seed of seedJobs()) {
     for (let page = 1; page <= MAX_PAGES_PER_SEED && requests < MAX_REQUESTS; page++) {
       let hits: SkillsmpHit[];
       try {
         if (requests > 0) await sleep(requestIntervalMs());
         requests++;
         hits = await searchOnce(seed.q, seed.category, page, headers);
+        consecutive429 = 0;
       } catch (e) {
+        if ((e as Error).message === "HTTP 429" && ++consecutive429 >= MAX_CONSECUTIVE_429) {
+          console.error(
+            `skillsmp: ${MAX_CONSECUTIVE_429} consecutive 429s after ${requests} requests — quota exhausted, stopping early with ${bySource.size} skills`
+          );
+          break seeds;
+        }
         console.error(
           `skillsmp: ${seed.category ?? "all"} p${page} ("${seed.q}") failed: ${
             (e as Error).message

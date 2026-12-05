@@ -99,7 +99,7 @@ project-level config) and restart the host so it picks up the new server:
     "mcpServers": {
       "omakase": {
         "command": "npx",
-        "args": ["-y", "claude-omakase"]
+        "args": ["-y", "claude-omakase@latest"]
       }
     }
   }

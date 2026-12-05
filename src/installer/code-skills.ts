@@ -2,21 +2,116 @@
 // writing files into ~/.claude/skills/<id>/. Claude Code picks these up at the
 // next launch.
 
-import { existsSync, mkdirSync, mkdtempSync, renameSync, rmSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, renameSync, rmSync } from "node:fs";
 import { writeFile } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
 import { claudeCodeSkillsDir } from "../paths.js";
-import type { Entry } from "../types.js";
+import type { Entry, SkillFile } from "../types.js";
 
 // Bound each skill-file download so a slow or hostile source can't hang the
 // install or exhaust memory.
 const DOWNLOAD_TIMEOUT_MS = 30_000;
 const MAX_SKILL_FILE_BYTES = 5 * 1024 * 1024; // 5 MiB per file
+// Bounds for mirroring a whole skill directory (see resolveSkillFiles).
+const MAX_DIR_FILES = 80;
+const MAX_DIR_BYTES = 10 * 1024 * 1024;
+const LIST_TIMEOUT_MS = 15_000;
+
+const RAW_SKILL_MD =
+  /^https:\/\/raw\.githubusercontent\.com\/([^/]+)\/([^/]+)\/([^/]+)\/(.+)\/SKILL\.md$/;
+
+export interface ResolvedFiles {
+  files: SkillFile[];
+  /** Targets git marks executable (mode 100755). */
+  executable: Set<string>;
+  /** Set when the skill could NOT be mirrored completely — surface it to the user. */
+  warning?: string;
+}
+
+// A skill is a DIRECTORY: SKILL.md routinely points at scripts/, references/,
+// templates next to it. Federated catalog entries only know the SKILL.md URL, so
+// installing just that file delivered a skill whose instructions reference files
+// that aren't there (about two in three sampled skills had siblings).
+//
+// For such an entry we list the skill's directory at install time — ONE call to
+// the GitHub git-trees API, which works unauthenticated — and mirror every file
+// in it. Doing this at install rather than at catalog build keeps catalog.json
+// small (it is parsed on every prompt by the hooks) and always matches upstream.
+//
+// Deliberately NOT expanded:
+//   - verified entries: a human audited exactly the files listed; we never
+//     silently install more than what was audited;
+//   - entries that already list several files, or whose source isn't a GitHub
+//     raw SKILL.md inside a subdirectory. A SKILL.md at the repo root would mean
+//     mirroring the whole repository.
+// Nothing downloaded is executed by Omakase. On any listing failure we fall back
+// to SKILL.md alone and say so, rather than failing the install.
+export async function resolveSkillFiles(entry: Entry): Promise<ResolvedFiles> {
+  const declared = entry.install.skill_files ?? [];
+  const only = declared.length === 1 ? declared[0] : undefined;
+  const m = only && only.target === "SKILL.md" ? RAW_SKILL_MD.exec(only.source) : null;
+  if (entry.verified || !m) return { files: declared, executable: new Set() };
+
+  const [, owner, repo, ref, dir] = m as unknown as [string, string, string, string, string];
+  const fallback = (why: string): ResolvedFiles => ({
+    files: declared,
+    executable: new Set(),
+    warning: `${why}; installed SKILL.md only — files it references may be missing. Source: https://github.com/${owner}/${repo}/tree/${ref}/${dir}`,
+  });
+
+  let tree: { path?: unknown; mode?: unknown; type?: unknown; size?: unknown }[];
+  try {
+    const headers: Record<string, string> = {
+      Accept: "application/vnd.github+json",
+      "User-Agent": "claude-omakase",
+    };
+    const token = process.env["GITHUB_TOKEN"] ?? process.env["GH_TOKEN"];
+    if (token) headers["Authorization"] = `Bearer ${token}`;
+    const res = await fetch(
+      `https://api.github.com/repos/${owner}/${repo}/git/trees/${encodeURIComponent(`${ref}:${dir}`)}?recursive=1`,
+      { signal: AbortSignal.timeout(LIST_TIMEOUT_MS), headers }
+    );
+    if (!res.ok) return fallback(`could not list the skill's directory (HTTP ${res.status})`);
+    const body = (await res.json()) as { tree?: unknown; truncated?: unknown };
+    if (!Array.isArray(body.tree) || body.truncated === true) {
+      return fallback("the skill's directory is too large to list");
+    }
+    tree = body.tree;
+  } catch (e) {
+    return fallback(`could not list the skill's directory (${(e as Error).message})`);
+  }
+
+  const files: SkillFile[] = [];
+  const executable = new Set<string>();
+  let bytes = 0;
+  for (const node of tree) {
+    // Regular files only: skip subtrees (their blobs are listed separately),
+    // submodules ("commit") and symlinks (mode 120000).
+    if (node.type !== "blob" || node.mode === "120000") continue;
+    if (typeof node.path !== "string" || !isSafeRelative(node.path)) continue;
+    bytes += typeof node.size === "number" ? node.size : 0;
+    files.push({
+      source: `https://raw.githubusercontent.com/${owner}/${repo}/${ref}/${dir}/${node.path}`
+        .split("/")
+        .map((seg, i) => (i < 3 ? seg : encodeURIComponent(seg)))
+        .join("/"),
+      target: node.path,
+    });
+    if (node.mode === "100755") executable.add(node.path);
+  }
+  if (!files.some((f) => f.target === "SKILL.md")) return fallback("the listing had no SKILL.md");
+  if (files.length > MAX_DIR_FILES || bytes > MAX_DIR_BYTES) {
+    return fallback(
+      `the skill's directory is too large to mirror (${files.length} files, ${Math.round(bytes / 1024)} KiB)`
+    );
+  }
+  return { files, executable };
+}
 
 export async function install(
   entry: Entry,
   options: { force?: boolean } = {}
-): Promise<{ skillDir: string }> {
+): Promise<{ skillDir: string; files: number; warning?: string }> {
   assertSafeId(entry.id);
   const root = claudeCodeSkillsDir();
   const dest = join(root, entry.id);
@@ -51,10 +146,11 @@ SKILL.md content from the upstream source:
 `;
       await writeFile(join(stage, "SKILL.md"), stub, "utf8");
       commitStage(stage, dest, Boolean(options.force));
-      return { skillDir: dest };
+      return { skillDir: dest, files: 1 };
     }
 
-    for (const file of entry.install.skill_files) {
+    const { files, executable, warning } = await resolveSkillFiles(entry);
+    for (const file of files) {
       if (!isSafeRelative(file.target)) {
         throw new Error(`unsafe skill target path: ${file.target}`);
       }
@@ -65,10 +161,11 @@ SKILL.md content from the upstream source:
       mkdirSync(dirname(target), { recursive: true });
       const buf = await downloadCapped(file.source);
       await writeFile(target, buf);
+      if (executable.has(file.target)) chmodSync(target, 0o755);
     }
 
     commitStage(stage, dest, Boolean(options.force));
-    return { skillDir: dest };
+    return { skillDir: dest, files: files.length, ...(warning ? { warning } : {}) };
   } catch (e) {
     rmSync(stage, { recursive: true, force: true });
     throw e;

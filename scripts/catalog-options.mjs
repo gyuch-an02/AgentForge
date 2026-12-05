@@ -1,11 +1,16 @@
 export function parseCatalogArgs(args) {
   const adapterNames = [];
   let probe = false;
+  let allowShrink = false;
 
   for (let i = 0; i < args.length; i++) {
     const arg = args[i];
     if (arg === "--probe") {
       probe = true;
+      continue;
+    }
+    if (arg === "--allow-shrink") {
+      allowShrink = true;
       continue;
     }
     if (arg === "--adapter") {
@@ -21,7 +26,7 @@ export function parseCatalogArgs(args) {
     throw new Error(`unknown option: ${arg}`);
   }
 
-  return { probe, adapterNames };
+  return { probe, adapterNames, allowShrink };
 }
 
 function pushAdapterNames(out, value) {

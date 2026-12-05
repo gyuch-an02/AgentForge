@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { mkdtemp, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
@@ -298,3 +298,108 @@ test("install: aborts a streamed download once it exceeds the cap", async () => 
 function escapeRegExp(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
+
+// ---- whole-directory installs ------------------------------------------------
+
+const community = (overrides: Partial<Entry> = {}): Entry =>
+  entry({
+    verified: false,
+    install: {
+      skill_files: [
+        {
+          source: "https://raw.githubusercontent.com/acme/skills/HEAD/skills/pdf/SKILL.md",
+          target: "SKILL.md",
+        },
+      ],
+    },
+    ...overrides,
+  });
+
+function mockGithub(tree: unknown, { status = 200, truncated = false } = {}): () => void {
+  const original = globalThis.fetch;
+  globalThis.fetch = async (input) => {
+    const url = String(input);
+    if (url.startsWith("https://api.github.com/")) {
+      return new Response(JSON.stringify({ tree, truncated }), { status });
+    }
+    return new Response(`body of ${url}`, { status: 200 });
+  };
+  return () => {
+    globalThis.fetch = original;
+  };
+}
+
+test("install: a community skill is mirrored as a whole directory, exec bits kept", async () => {
+  await withSkillsDir(async (dir) => {
+    const restore = mockGithub([
+      { path: "SKILL.md", mode: "100644", type: "blob", size: 10 },
+      { path: "scripts", mode: "040000", type: "tree" },
+      { path: "scripts/run.sh", mode: "100755", type: "blob", size: 10 },
+      { path: "references/a b.md", mode: "100644", type: "blob", size: 10 },
+      { path: "link", mode: "120000", type: "blob", size: 5 },
+      { path: "vendor", mode: "160000", type: "commit" },
+      { path: "../escape.txt", mode: "100644", type: "blob", size: 1 },
+    ]);
+    try {
+      const res = await install(community());
+      assert.equal(res.files, 3);
+      assert.equal(res.warning, undefined);
+      const root = join(dir, "demo-skill");
+      assert.match(readFileSync(join(root, "references", "a b.md"), "utf8"), /references\/a%20b\.md$/);
+      assert.ok(statSync(join(root, "scripts", "run.sh")).mode & 0o100, "executable bit preserved");
+      assert.equal(existsSync(join(root, "link")), false, "symlinks are skipped");
+      assert.equal(existsSync(join(dir, "escape.txt")), false, "traversal paths are skipped");
+    } finally {
+      restore();
+    }
+  });
+});
+
+test("install: falls back to SKILL.md with a warning when the directory can't be listed", async () => {
+  await withSkillsDir(async (dir) => {
+    const md = { path: "SKILL.md", mode: "100644", type: "blob", size: 1 };
+    const tooMany = Array.from({ length: 200 }, (_, i) => ({ ...md, path: `f${i}` })).concat([md]);
+    for (const mock of [
+      () => mockGithub([], { status: 403 }),
+      () => mockGithub([md], { truncated: true }),
+      () => mockGithub(tooMany),
+    ]) {
+      const restore = mock();
+      try {
+        const res = await install(community(), { force: true });
+        assert.equal(res.files, 1);
+        assert.match(res.warning ?? "", /installed SKILL\.md only/);
+        assert.deepEqual(readdirSync(join(dir, "demo-skill")), ["SKILL.md"]);
+      } finally {
+        restore();
+      }
+    }
+  });
+});
+
+test("install: verified and root-level entries are never expanded beyond what they declare", async () => {
+  await withSkillsDir(async () => {
+    const original = globalThis.fetch;
+    const urls: string[] = [];
+    globalThis.fetch = async (input) => {
+      urls.push(String(input));
+      return new Response("x", { status: 200 });
+    };
+    try {
+      await install(community({ verified: true }));
+      await install(
+        community({
+          id: "root-skill",
+          install: {
+            skill_files: [
+              { source: "https://raw.githubusercontent.com/acme/one/main/SKILL.md", target: "SKILL.md" },
+            ],
+          },
+        })
+      );
+      assert.equal(urls.some((u) => u.includes("api.github.com")), false);
+    } finally {
+      globalThis.fetch = original;
+    }
+  });
+});

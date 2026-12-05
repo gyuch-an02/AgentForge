@@ -38,3 +38,22 @@ export function rank<T extends RankableEntry>(
   query: string,
   opts?: { limit?: number }
 ): ScoredEntry<T>[];
+
+export interface ProactiveOptions {
+  minInstalls: number;
+  minStars: number;
+  maxPromptChars: number;
+}
+export interface ProactiveEntry extends RankableEntry {
+  verified?: boolean;
+  installs?: number;
+  stars?: number;
+  source_trust?: string;
+}
+export const PROACTIVE_DEFAULTS: ProactiveOptions;
+export function isProactiveQuality(entry: ProactiveEntry, opts?: ProactiveOptions): boolean;
+export function pickSuggestion<T extends ProactiveEntry>(
+  entries: T[],
+  prompt: string,
+  opts?: Partial<ProactiveOptions> & { skip?: (entry: T) => boolean }
+): { entry: T; reasons: string[] } | null;

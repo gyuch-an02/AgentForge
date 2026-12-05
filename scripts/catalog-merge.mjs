@@ -16,6 +16,123 @@ export function mergeSelectedAdapters(previousEntries, refreshedEntries, selecte
 }
 
 /**
+ * Keep previous entries that this run did not return.
+ *
+ * A federation run is a SAMPLE of each upstream (bounded pages, quotas, rate
+ * limits), not a census — two healthy runs return different sets. Replacing the
+ * catalog with "whatever came back today" churned ~95% of entries between
+ * builds, discarding their LLM search_terms and breaking installed ids. It is
+ * also what let one bad upstream day propose 3,660 → 8 entries.
+ *
+ * So an entry stays until there is a reason to drop it:
+ *   - its URL dies (the --probe pass prunes it), or
+ *   - it has not been re-seen for `maxAgeMs` (source.fetched_at), or
+ *   - it is from `handpicked` (the overlay is authoritative: removed means removed), or
+ *   - its adapter is a rolling sample (`rolling`: e.g. GitHub code search returns
+ *     an arbitrary slice of millions of files — retaining those would grow the
+ *     catalog without bound). A rolling adapter's entries ARE kept when the
+ *     adapter failed this run, so a 429 doesn't delete its whole contribution.
+ * Fresh entries win on id collisions.
+ */
+export function retainPrevious(
+  previousEntries,
+  entries,
+  { failed = [], rolling = [], maxAgeMs = Infinity, now = Date.now() } = {}
+) {
+  if (!Array.isArray(previousEntries) || previousEntries.length === 0) return entries;
+  const failedSet = new Set(failed);
+  const rollingSet = new Set(rolling);
+  const byId = new Map(entries.map((e) => [e.id, e]));
+  for (const e of previousEntries) {
+    if (byId.has(e.id)) continue;
+    const adapter = e.source?.adapter;
+    if (adapter === "handpicked") continue;
+    if (rollingSet.has(adapter) && !failedSet.has(adapter)) continue;
+    const seen = Date.parse(e.source?.fetched_at ?? "");
+    if (Number.isFinite(seen) && now - seen > maxAgeMs) continue;
+    byId.set(e.id, e);
+  }
+  return [...byId.values()].sort((a, b) => a.id.localeCompare(b.id));
+}
+
+/** `owner/repo/path/to/SKILL.md` (lowercased, branch dropped) for a raw GitHub URL, else null. */
+export function repoPathKey(url) {
+  const m = /^https:\/\/raw\.githubusercontent\.com\/([^/]+)\/([^/]+)\/[^/]+\/(.+)$/.exec(String(url ?? ""));
+  return m ? `${m[1]}/${m[2]}/${m[3]}`.toLowerCase() : null;
+}
+
+// Higher = the copy we keep. A human-audited entry always wins; then a
+// per-skill signal (installs), then repo stars, then the shorter id (the
+// original usually has a shallower path than its mirrors).
+function better(a, b) {
+  if (a.verified !== b.verified) return a.verified ? a : b;
+  if ((a.installs ?? 0) !== (b.installs ?? 0)) return (a.installs ?? 0) > (b.installs ?? 0) ? a : b;
+  if ((a.stars ?? 0) !== (b.stars ?? 0)) return (a.stars ?? 0) > (b.stars ?? 0) ? a : b;
+  if (a.id.length !== b.id.length) return a.id.length < b.id.length ? a : b;
+  return a.id.localeCompare(b.id) <= 0 ? a : b;
+}
+
+function absorb(winner, loser, previousIds) {
+  const out = { ...winner };
+  // Receipts and the "never recommend" list are keyed by id. When the copy we
+  // keep is new but the copy it replaces is one users may already have, keep
+  // serving it under the id they know. (Verified ids are never rewritten.)
+  if (!winner.verified && previousIds?.has(loser.id) && !previousIds.has(winner.id)) {
+    out.id = loser.id;
+  }
+  const union = (x, y) => [...new Set([...(x ?? []), ...(y ?? [])])];
+  out.tags = union(winner.tags, loser.tags);
+  const terms = union(winner.search_terms, loser.search_terms);
+  if (terms.length > 0) out.search_terms = terms;
+  for (const k of ["stars", "installs"]) {
+    const v = Math.max(winner[k] ?? 0, loser[k] ?? 0);
+    if (v > 0) out[k] = v;
+  }
+  if (!out.category && loser.category) out.category = loser.category;
+  return out;
+}
+
+/**
+ * Collapse duplicate skills. Two passes:
+ *   1. same file — two adapters found the same repo path (branch ignored);
+ *   2. same content — identical name + description in a different repo, i.e. a
+ *      mirror/registry repo re-hosting someone else's skill. These were 59% of
+ *      the catalog and are why one prompt could match 40 copies of "data-analysis".
+ * The surviving copy absorbs the loser's tags / search_terms / popularity, and
+ * — given `previousIds` (ids in the last published catalog) — its id, when only
+ * the loser's id was already published.
+ */
+export function dedupeEntries(entries, previousIds) {
+  const pass = (list, keyOf) => {
+    const byKey = new Map();
+    const out = [];
+    for (const e of list) {
+      const key = keyOf(e);
+      if (key === null) {
+        out.push(e);
+        continue;
+      }
+      const prev = byKey.get(key);
+      if (!prev) {
+        byKey.set(key, e);
+        continue;
+      }
+      const win = better(prev, e);
+      byKey.set(key, absorb(win, win === prev ? e : prev, previousIds));
+    }
+    return [...out, ...byKey.values()];
+  };
+  const norm = (s) => String(s ?? "").toLowerCase().replace(/\s+/g, " ").trim();
+  const sameFile = pass(entries, (e) => repoPathKey(e.install?.skill_files?.[0]?.source));
+  const sameContent = pass(sameFile, (e) => {
+    const d = norm(e.description);
+    // Short descriptions collide by accident ("A test skill"); only trust long ones.
+    return d.length >= 40 ? `${norm(e.name)}\0${d}` : null;
+  });
+  return sameContent.sort((a, b) => a.id.localeCompare(b.id));
+}
+
+/**
  * Carry LLM enrichment (`search_terms`) forward from the previous catalog.
  *
  * enrich-catalog.mjs is a MAINTAINER step (needs a local LLM endpoint) and does

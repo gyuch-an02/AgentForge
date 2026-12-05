@@ -55,6 +55,8 @@ import {
   stateDir,
   catalogPath,
   writeStateAtomic,
+  nudgeAllowed,
+  recordNudge,
 } from "./_shared.mjs";
 
 const THRESHOLD = Number(process.env.OMAKASE_REPETITION_THRESHOLD || 3);
@@ -391,8 +393,19 @@ function main() {
   // Catalog gate: only commit to a nudge if there's a catalog to search. When
   // absent we leave `key` UNmarked so the same workflow can still trigger later
   // once a catalog exists — we just don't fire a fruitless find_skill now.
-  if (payload && !state.nudged.includes(key) && catalogHasEntries()) {
+  // Budget gate: nudges are rationed across ALL omakase hooks (1 per session,
+  // 3 per day). Out of budget leaves `key` unmarked too, so a real habit still
+  // gets its nudge in a later session instead of being silently spent.
+  if (
+    payload &&
+    !state.nudged.includes(key) &&
+    catalogHasEntries() &&
+    nudgeAllowed(sessionId, now)
+  ) {
     state.nudged.push(key);
+    // The dedupe list only ever grew (979 keys on one machine); keep the tail.
+    if (state.nudged.length > 300) state.nudged = state.nudged.slice(-300);
+    recordNudge(sessionId, "repetition", now);
     context = buildNote(payload);
   }
 

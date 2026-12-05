@@ -45,6 +45,7 @@
    ┌─────────────────────────────────────────────────┐
    │ Daily federated catalog                         │
    │ ├── handpicked/        verified seeds + overlay │
+   │ ├── skills-sh          install leaderboard      │
    │ ├── skillsmp           public marketplace       │
    │ └── github-skills      GitHub SKILL.md search   │
    └─────────────────────────────────────────────────┘
@@ -54,7 +55,7 @@
 
 1. **You install the MCP server** — one `npx` command added to your MCP host config.
 2. **Claude watches** — the bundled `omakase-chef` skill instructs Claude to monitor your workflow in the background.
-3. **Claude notices** — after you repeat the same kind of manual task three times, Claude surfaces the right skill from the catalog.
+3. **Claude notices** — after you repeat the same kind of manual task three times, Claude surfaces the right skill from the catalog. At most one unprompted nudge per session; the default is silence.
 4. **You approve** — Claude installs it to `~/.claude/skills/` and it's active next session.
 
 First time? Claude greets you with a **starter pack** of universally useful skills so you're not starting from zero.
@@ -81,7 +82,7 @@ Restart your Claude session and the chef is active. No `settings.json` editing, 
 npx -y -p claude-omakase claude-omakase-install
 
 # 2. Add the MCP server to your Claude Code config
-claude mcp add omakase -- npx -y claude-omakase
+claude mcp add omakase -- npx -y claude-omakase@latest
 ```
 
 The manual path copies the hooks but **does not register them** — opt in by pasting the printed snippet into your `settings.json` (see [Proactive hooks](#proactive-hooks-optional)). Don't combine both paths: the plugin already registers the hooks, so adding the snippet too would run every hook twice.
@@ -98,7 +99,7 @@ Add this to your MCP host config file and restart the host:
   "mcpServers": {
     "omakase": {
       "command": "npx",
-      "args": ["-y", "claude-omakase"]
+      "args": ["-y", "claude-omakase@latest"]
     }
   }
 }
@@ -196,7 +197,7 @@ Install any of them: *"Install the Grill Me skill"* → Claude calls `install_sk
 |---|---|
 | `find_skill` | Search the catalog by task description (keyword + EN/KO synonym match, IDF-weighted); returns the top-K candidates for Claude to rerank and pick from |
 | `list_installed_skills` | List installed skills and install receipts |
-| `install_skill` | Download and install a skill to `~/.claude/skills/<id>/` |
+| `install_skill` | Download and install a skill — the whole skill directory, not just `SKILL.md` — to `~/.claude/skills/<id>/` |
 | `recommend_skills` | Ranked suggestions based on your profile, context, and install state. With no context it drives **starter-pack onboarding** — full pack for a new user, missing staples for a returning one — via a real checkbox picker (MCP elicitation), or a Markdown checklist on clients without it |
 | `offer_skill` | Offer one found skill with an interactive **Install / Not now / Never recommend** picker (MCP elicitation); "never" blocks it from future `find_skill`/`recommend_skills` |
 | `uninstall_skill` | Remove `~/.claude/skills/<id>/` and its install receipt (idempotent) |
@@ -249,7 +250,9 @@ Three [Claude Code hooks](https://docs.claude.com/en/docs/claude-code/hooks) mak
 |---|---|---|
 | `omakase-session-start.mjs` | `SessionStart` | At the start of a fresh session (`startup`/`clear`, not resume), tells Claude to run the chef's onboarding routine now — so new users get the starter pack without asking. Fires at most once per cooldown window. |
 | `omakase-repetition.mjs` | `PostToolUse` (Bash + edits) | Tracks command workflows (single commands **and** multi-step chains via n-gram detection) **and repeated edits to the same file** (`edit:<name>`, counted once per session) in one **cross-session** file with timestamps; when a task recurs 3× within a rolling window, nudges Claude to find a matching skill. Primitive tools (`grep`, `cut`, `find`, …) and VCS/build plumbing (`git status`, `npm run`, `gh pr`, …) are filtered out, so it fires on real *tasks*, not on the commands you run to do them. Stays silent if no catalog is available. |
-| `omakase-suggest.mjs` | `UserPromptSubmit` | Matches each prompt against the catalog; if a not-yet-installed skill clearly fits, suggests it once per session (with a cooldown). |
+| `omakase-suggest.mjs` | `UserPromptSubmit` | Stays silent unless a prompt clearly asks for something an **established** skill does — human-verified, or widely installed (skills.sh) in a well-starred repo — and you don't have it. One stray matching word never qualifies; a skill shown once isn't shown again for 30 days. |
+
+**One shared nudge budget.** The repetition and suggest hooks draw from the same allowance: **1 unprompted nudge per session, 3 per day**. The chef taps your shoulder once; the default is silence. Measure it on your own history with `node scripts/eval-suggest.mjs` (replays `~/.claude/history.jsonl` locally and prints what would have fired).
 
 Register them in your Claude Code `settings.json` (the installer prints this block with your real paths filled in):
 
@@ -275,19 +278,22 @@ Register them in your Claude Code `settings.json` (the installer prints this blo
 }
 ```
 
-Tunable via env vars: `OMAKASE_SESSION_COOLDOWN_HOURS` (default 24; set `0` to greet on every startup), `OMAKASE_REPETITION_THRESHOLD` (default 3), `OMAKASE_REPETITION_WINDOW_DAYS` (default 14), `OMAKASE_SUGGEST_THRESHOLD` (default 5), `OMAKASE_SUGGEST_COOLDOWN` (default 3 prompts). All are local-only — no network, no telemetry.
+Tunable via env vars: `OMAKASE_NUDGES_PER_SESSION` (default 1) and `OMAKASE_NUDGES_PER_DAY` (default 3) for the shared budget; `OMAKASE_SESSION_COOLDOWN_HOURS` (default 24; the session-start hook is silent anyway once your starter pack is complete), `OMAKASE_REPETITION_THRESHOLD` (default 3), `OMAKASE_REPETITION_WINDOW_DAYS` (default 14), `OMAKASE_SUGGEST_MIN_INSTALLS` (default 1000), `OMAKASE_SUGGEST_MIN_STARS` (default 200), `OMAKASE_SUGGEST_REPEAT_DAYS` (default 30). All are local-only — no network, no telemetry.
 
 ## Catalog
 
-The catalog is federated from multiple sources in CI. Adapters generate entries, and a daily CI job opens a PR if the committed catalog drifts. Runtime serving reads the committed/cached catalog; it does not scrape upstream sources on the user's machine.
+The catalog is federated from multiple sources in CI. Adapters generate entries; a daily CI job opens a PR when the committed catalog drifts and **merges it automatically once CI passes** (see [`docs/automation.md`](docs/automation.md)). **You never reinstall to get new skills:** the server follows the catalog committed on `main` (one cached GET per 6 hours to `raw.githubusercontent.com`; set `CLAUDE_OMAKASE_CATALOG_URL=off` to stay on the bundled copy), and the MCP config runs `claude-omakase@latest` so code updates arrive on the next session too. It never scrapes upstream sources on your machine.
 
 | Adapter | Source | Notes |
 |---|---|---|
 | `handpicked` | `handpicked/*.json` in this repo | Manually audited, `verified: true` |
+| `skills-sh` | [skills.sh](https://skills.sh) leaderboard | The only source with a **per-skill** popularity signal (install count); requires `GITHUB_TOKEN` during catalog builds |
 | `skillsmp` | [skillsmp.com](https://skillsmp.com) | Public marketplace, expanded daily in CI via category + intent seeds |
 | `github-skills` | GitHub code search | Public `SKILL.md` files, requires `GITHUB_TOKEN` during catalog builds |
 
-Only real Claude Code skills (entries with a resolvable `SKILL.md`) are kept — `build:catalog --probe` prunes anything that 404s. After federation, a build-time pass (`enrich:catalog`) asks an LLM for **English + Korean search synonyms** per skill and stores them on the entry, so search works in either language with no model at serving time.
+Only real Claude Code skills (entries with a resolvable `SKILL.md`) are kept — `build:catalog --probe` prunes anything that 404s. The build then **collapses duplicates** (the same file found by two sources, and mirror repos re-hosting an identical skill), fills in repo stars, and protects itself: each run is treated as a *sample* of its sources, so entries it didn't return are kept until their URL dies or they go unseen for a year — a source that fails loses nothing — and a result more than 30% smaller than the last catalog is refused.
+
+**Skills install as whole directories.** A skill is rarely just `SKILL.md` — it points at scripts and reference files beside it. For community skills, `install_skill` lists the skill's directory on GitHub at install time and mirrors every file (bounded: 80 files / 10 MiB; nothing is executed). Human-verified entries install exactly the audited files and nothing more. After federation, a build-time pass (`enrich:catalog`) asks an LLM for **English + Korean search synonyms** per skill and stores them on the entry, so search works in either language with no model at serving time.
 
 Want to add a source? See `src/adapters/README.md` and run:
 
@@ -304,9 +310,9 @@ Everything Omakase writes stays on your machine:
 | `~/.claude/skills/<id>/` | Installed skill files |
 | `~/.config/claude-omakase/profile.json` | Your profile (role, languages, tools) |
 | `~/.local/share/claude-omakase/installed/` | Install receipts |
-| `~/.cache/claude-omakase/catalog.json` | Cached remote catalog, when `CLAUDE_OMAKASE_CATALOG_URL` is configured |
+| `~/.cache/claude-omakase/catalog.json` | Cached copy of the published catalog |
 
-No telemetry. No accounts. Outbound calls happen only for configured remote catalog refresh and skill file downloads (when you approve an install).
+No telemetry. No accounts. Outbound calls happen only for the catalog refresh (a plain GET of the public `catalog.json` on GitHub, at most every 6 hours; `CLAUDE_OMAKASE_CATALOG_URL=off` disables it) and, when you approve an install, the skill's directory listing (`api.github.com`) and file downloads.
 
 ## Trust & safety
 
@@ -327,7 +333,7 @@ cd claude-omakase
 npm install
 npm run build              # compile TypeScript
 npm run build:catalog -- --probe   # fetch adapters → catalog.json, drop dead SKILL.md URLs
-npm run enrich:catalog     # (optional) add EN/KO search synonyms via an LLM endpoint
+npm run enrich:catalog     # add EN/KO search synonyms (ANTHROPIC_API_KEY, or any OpenAI-compatible endpoint); CI does this daily for new entries
 npm run typecheck          # type check without emitting
 npm test                   # run all tests
 ```

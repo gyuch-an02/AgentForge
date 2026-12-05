@@ -7,6 +7,33 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ---
 
+## [Unreleased]
+
+Driven by measuring real usage: on the maintainer's machine the suggest hook had nudged in **199 of 200 sessions (1,442 nudges) with zero resulting installs**, and the catalog had been frozen since 2026-06-10 behind a green daily workflow.
+
+### Fixed
+- **Proactive suggestions are now rare and earned.** The `UserPromptSubmit` hook used "relevance score ≥ 5", which a single rare token cleared (the Korean filler "이게" inside one skill's synonym list scored 22). It now requires a quality floor (human-verified, or ≥1000 skills.sh installs in a ≥200-star repo) **and** that the prompt names the skill or contains a whole multi-word synonym phrase. URLs and text past 800 chars are ignored; slash commands are skipped.
+- **One nudge budget for all hooks: 1 per session, 3 per day** (`nudges.json`). The repetition and suggest hooks previously paced themselves independently. A skill shown once is not shown again for 30 days.
+- **Installed skills are no longer re-offered.** Detection used `Dirent.isDirectory()`, which is false for symlinks — how `npx skills add` and friends install. It now counts symlinks, matches by skill name as well as catalog id, and includes skills bundled in installed plugins.
+- **Session-start hook is silent once the starter pack is complete** instead of costing a tool call every day.
+- **Catalog refresh was silently dead.** skillsmp lowered its max page size 100→50 (every request: HTTP 400) and GitHub code search died on a 429; the workflow stayed green and proposed shrinking the catalog 3,660→8. The page size is fixed; code search paces itself and retries; skillsmp stops after 3 consecutive 429s and caps anonymous runs.
+- **Installs deliver the whole skill.** Every federated entry installed `SKILL.md` only, though ~2 in 3 sampled skills ship scripts/references beside it. `install_skill` now mirrors the skill's directory (one GitHub git-trees call at install time; ≤80 files / 10 MiB; exec bits kept; symlinks/submodules skipped; nothing executed). Verified entries still install exactly their audited files. A listing failure falls back to `SKILL.md` with an explicit `warning`.
+
+### Added
+- **`skills-sh` adapter** — the skills.sh install leaderboard, the first per-skill popularity signal (`Entry.installs`). `find_skill` uses it as a ranking prior.
+- **Build-time dedupe + star fill.** Same-file and mirror-repo duplicates collapse (59% of entries shared a name); entries without stars get repo stars via batched GraphQL.
+- **Self-defending build:** a run is treated as a sample — previous entries it did not return are kept until their URL dies or they go unseen for a year (two healthy runs otherwise churned ~95% of entries and their enrichment), so a failed adapter loses nothing. Deduped entries keep an already-published id. A >30% shrink is refused (`--allow-shrink` to override); failed adapter names are reported and turn the job red after publishing.
+- **Self-merging refresh:** the workflow dispatches CI on its own branch (bot PRs don't trigger `pull_request`) and enables auto-merge, gated by the new offline `scripts/catalog-contract.test.mjs` (schema, HTTPS, safe targets, minimum size, `verified` ≡ `handpicked/`).
+- **Dependabot auto-merge** for non-major updates.
+- `scripts/eval-suggest.mjs` — replay your own prompt history through the suggest gate, locally.
+
+### Changed
+- **New skills reach users without a reinstall.** The server now follows the `catalog.json` committed on `main` (one cached GET per 6 h; `CLAUDE_OMAKASE_CATALOG_URL=off` opts out), and the plugin / printed MCP config run `claude-omakase@latest`. Previously the catalog only changed with an npm release that `npx` might never re-resolve. The cache TTL is now checked before the remote, so a configured remote is no longer fetched on every tool call.
+- **Search synonyms are generated in CI.** `enrich-catalog` gained a Claude provider (`ANTHROPIC_API_KEY`, `claude-haiku-5-5`) and the daily refresh enriches new entries (most-installed first, capped per run) when that repo secret is set. The OpenAI-compatible path for local LLMs is unchanged. The chef skill now searches with English keywords so entries not yet enriched are still found from non-English requests.
+- Removed `docs/ai-log.md` (a requirement of the hackathon this project started in).
+- Catalog refresh PRs no longer wait for human review (see `docs/TRUST.md` → "Catalog refresh PRs" for why that is acceptable and what still is not automated).
+- `suggest.json` state shape changed (`{ seen }`); the old shape is ignored. `OMAKASE_SUGGEST_THRESHOLD` / `OMAKASE_SUGGEST_COOLDOWN` / `OMAKASE_SUGGEST_MAX_SESSIONS` are gone — see README for the new tunables.
+
 ## [0.7.4] — 2026-06-15
 
 ### Fixed (signal quality — from real-world user feedback)

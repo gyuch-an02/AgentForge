@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { parseCatalogArgs } from "./catalog-options.mjs";
 
 test("parseCatalogArgs: default build has no adapter filter", () => {
-  assert.deepEqual(parseCatalogArgs([]), { probe: false, adapterNames: [] });
+  assert.deepEqual(parseCatalogArgs([]), { probe: false, adapterNames: [], allowShrink: false });
 });
 
 test("parseCatalogArgs: parses repeated and comma-separated adapters", () => {
@@ -12,6 +12,7 @@ test("parseCatalogArgs: parses repeated and comma-separated adapters", () => {
     {
       probe: true,
       adapterNames: ["handpicked", "skillsmp", "github-skills"],
+      allowShrink: false,
     }
   );
 });

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { chatUrl, parseTerms, mergeTerms, loadDotEnv } from "./enrich-catalog.mjs";
+import { chatUrl, parseTerms, mergeTerms, loadDotEnv, pickProvider } from "./enrich-catalog.mjs";
 
 test("chatUrl: normalizes bare host, /v1 base, and full URL", () => {
   // Bare Ollama host → /v1/chat/completions
@@ -56,4 +56,17 @@ test("mergeTerms: drops terms that just echo the name or existing tags", () => {
   const entry = { name: "Web Scraper", tags: ["scrape", "data"] };
   const merged = mergeTerms(entry, ["scrape", "crawl", "web scraper", "extract"]);
   assert.deepEqual(merged, ["crawl", "extract"]);
+});
+
+test("pickProvider: explicit endpoint > Claude > generic BASE_URL; null when unset", () => {
+  assert.equal(pickProvider({}), null);
+  assert.deepEqual(pickProvider({ ANTHROPIC_API_KEY: "k", BASE_URL: "http://h", MODEL: "m" }), {
+    kind: "anthropic",
+    model: "claude-haiku-5-5",
+  });
+  assert.equal(pickProvider({ ANTHROPIC_API_KEY: "k", OMAKASE_ANTHROPIC_MODEL: "x" }).model, "x");
+  const explicit = pickProvider({ ANTHROPIC_API_KEY: "k", OMAKASE_LLM_URL: "http://h/v1", OMAKASE_LLM_MODEL: "m" });
+  assert.equal(explicit.kind, "openai");
+  assert.equal(explicit.url, "http://h/v1/chat/completions");
+  assert.equal(pickProvider({ BASE_URL: "http://h", MODEL: "m", AUTH_TOKEN: "t" }).key, "t");
 });

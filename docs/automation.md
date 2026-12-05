@@ -23,6 +23,49 @@ Verification:
 3. Confirm the workflow enables auto-merge.
 4. Confirm the PR merges only after `CI / build` passes.
 
+## Catalog refresh (daily, self-merging)
+
+`.github/workflows/catalog-refresh.yml` runs at 07:00 UTC:
+
+1. `build:catalog --probe` federates every adapter, prunes dead URLs, fills repo
+   stars, and dedupes. Previous entries a run did not return are kept (a run
+   samples its sources) until their URL dies or they go unseen for 365 days —
+   so an adapter that fails or returns nothing loses nothing. `github-skills`
+   is the exception: it is a rolling sample, retained only when it failed. A
+   result >30% smaller than the committed catalog is refused.
+2. `enrich:catalog --limit 1000` adds EN/KO `search_terms` to entries that have
+   none (most-installed first) with `claude-haiku-5-5`. Skipped when the
+   `ANTHROPIC_API_KEY` secret is absent; failures do not block the refresh —
+   unenriched entries are retried the next day.
+3. `create-pull-request` opens/updates `chore/catalog-refresh` (label `catalog`).
+4. The workflow dispatches `ci.yml` on that branch — PRs opened with
+   `GITHUB_TOKEN` do not fire `pull_request` workflows, so without this the
+   required check never reports — and enables squash auto-merge. CI includes the
+   offline catalog contract (`scripts/catalog-contract.test.mjs`).
+5. **Last**, the job fails if any adapter produced nothing. A red run with a
+   merged PR means "published what worked, one source needs attention" — read the
+   *Federate catalog* step log.
+
+Secrets: `CLAUDE_OMAKASE_SKILLSMP_TOKEN` (optional; without it skillsmp runs on
+the anonymous quota, ≤60 requests/run) and `ANTHROPIC_API_KEY` (optional; without
+it new entries get no search synonyms). `GITHUB_TOKEN` is automatic.
+
+When a run is red:
+
+| Log line | Meaning | Fix |
+| --- | --- | --- |
+| `skillsmp: … failed: HTTP 400` on every seed | API contract changed (in 2026 the max `limit` dropped 100→50) | Re-read `https://skillsmp.com/openapi.json`, update `src/adapters/skillsmp.ts` |
+| `consecutive 429s … quota exhausted` | Anonymous/daily quota spent | Add or rotate `CLAUDE_OMAKASE_SKILLSMP_TOKEN` |
+| `GitHub code search failed: HTTP 4xx` | Code-search rate limit (10/min) | Usually transient; the adapter already retries once |
+| Enrich step: `failed/empty` equals the batch size | Every Claude call failed (key, quota, request shape) | Read the `failed <id>: …` lines; rotate the key or fix `askClaude` in `scripts/enrich-catalog.mjs` |
+| `Refusing to write: catalog would shrink` | Several sources broke at once | Fix the sources; `--allow-shrink` only for a deliberate prune |
+
+## Dependency updates
+
+`.github/workflows/dependabot-auto-merge.yml` enables auto-merge on Dependabot
+PRs that are **not** a semver-major bump; they merge when `CI / build` passes.
+Majors wait for a human.
+
 ## Catalog rollback
 
 Catalog refresh PRs should only change `catalog.json`. If a refresh is merged

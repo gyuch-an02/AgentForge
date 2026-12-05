@@ -6,21 +6,24 @@
  *   - omakase-repetition.mjs (PostToolUse): nudges after a task REPEATS 3x.
  *   - propose_new_skill (MCP tool): DRAFTS a brand-new skill when nothing exists.
  *
- * This hook reads each user prompt, matches it against the EXISTING catalog, and
- * if a not-yet-installed skill clearly fits the request, injects a one-shot
- * suggestion telling Claude to offer it. No explicit "find me a skill" needed.
+ * This hook reads each user prompt and, only when a well-established skill the
+ * user does not have clearly matches what they are asking for, injects a
+ * one-shot hint telling Claude it may offer it.
  *
- * Anti-annoyance guards:
- *   - score threshold (a real tag/id/name hit, not a stray word)
- *   - suggest each skill at most once per session
- *   - cooldown: at most one suggestion every COOLDOWN prompts
- *   - skip trivial/short prompts
+ * Silence is the default. Every guard exists because the first version nudged in
+ * 199 of 200 sessions and nobody ever said yes:
+ *   - relevance + quality gate (pickSuggestion in retrieval.mjs — read its header)
+ *   - one shared nudge budget with the repetition hook: 1 per session, 3 per day
+ *   - a skill shown once is not shown again for 30 days
+ *   - never an installed skill (by catalog id OR plain name, symlinks included)
+ *   - never a skill the user said "never" to
  *
- * State: ~/.claude/omakase-state/suggest.json. No network, no telemetry.
+ * State: ~/.claude/omakase-state/{suggest,nudges}.json. No network, no telemetry.
+ * Tunables: OMAKASE_SUGGEST_MIN_INSTALLS / _MIN_STARS (quality floor),
+ *           OMAKASE_SUGGEST_REPEAT_DAYS (default 30),
+ *           OMAKASE_NUDGES_PER_SESSION / OMAKASE_NUDGES_PER_DAY (shared budget).
  */
 
-import { existsSync, readdirSync } from "node:fs";
-import { homedir } from "node:os";
 import { join } from "node:path";
 import {
   readStdin,
@@ -30,43 +33,21 @@ import {
   writeStateAtomic,
   cleanText,
   declinedIds,
+  installedSkillNames,
+  isInstalled,
+  nudgeAllowed,
+  recordNudge,
 } from "./_shared.mjs";
-// Same relevance engine the MCP find_skill / recommend tools use, so the skill
-// this hook suggests automatically matches what an explicit search would pick —
-// including matching the user's words against each skill's DESCRIPTION, not just
-// its id/tags/name (which is all this hook compared before).
-import { rank } from "./retrieval.mjs";
+import { pickSuggestion, PROACTIVE_DEFAULTS } from "./retrieval.mjs";
 
-const THRESHOLD = Number(process.env.OMAKASE_SUGGEST_THRESHOLD || 5);
-const COOLDOWN = Number(process.env.OMAKASE_SUGGEST_COOLDOWN || 3); // prompts between suggestions
 const MIN_PROMPT_CHARS = 12;
-// Cap tracked sessions so suggest.json can't grow unbounded; env-tunable for tests.
-const MAX_SESSIONS = Number(process.env.OMAKASE_SUGGEST_MAX_SESSIONS || 200);
+const MAX_SEEN = 500;
 
-function installedIds() {
-  const dir = process.env["CLAUDE_OMAKASE_SKILLS_DIR"] || join(homedir(), ".claude", "skills");
-  if (!existsSync(dir)) return new Set();
-  try {
-    return new Set(
-      readdirSync(dir, { withFileTypes: true })
-        .filter((e) => e.isDirectory())
-        .map((e) => e.name)
-    );
-  } catch {
-    return new Set();
-  }
+function envNum(name, fallback) {
+  const n = Number(process.env[name]);
+  return Number.isFinite(n) && n >= 0 ? n : fallback;
 }
-
-// Evict the least-recently-touched sessions once the map exceeds MAX_SESSIONS,
-// so a long-lived suggest.json can't accumulate one entry per session forever.
-function pruneSessions(state) {
-  const ids = Object.keys(state.sessions);
-  if (ids.length <= MAX_SESSIONS) return;
-  ids
-    .sort((a, b) => (state.sessions[a].ts ?? 0) - (state.sessions[b].ts ?? 0))
-    .slice(0, ids.length - MAX_SESSIONS)
-    .forEach((id) => delete state.sessions[id]);
-}
+const REPEAT_MS = envNum("OMAKASE_SUGGEST_REPEAT_DAYS", 30) * 24 * 60 * 60 * 1000;
 
 function main() {
   let input;
@@ -77,68 +58,61 @@ function main() {
   }
 
   const prompt = String(input.prompt || "").trim();
-  if (prompt.length < MIN_PROMPT_CHARS) process.exit(0);
+  // Slash commands are instructions to the harness, not a description of work.
+  if (prompt.length < MIN_PROMPT_CHARS || prompt.startsWith("/")) process.exit(0);
+
+  // Budget first: it is a tiny file, and on most prompts it lets us exit
+  // without parsing the multi-megabyte catalog at all.
+  const sessionId = String(input.session_id || "default");
+  const now = Date.now();
+  if (!nudgeAllowed(sessionId, now)) process.exit(0);
 
   const catalog = loadCatalogEntries();
   if (catalog.length === 0) process.exit(0);
 
-  const installed = installedIds();
-  // Skills the user told offer_skill to NEVER suggest again. find_skill and
-  // recommend_skills already exclude these; the proactive hook must too.
-  const declined = declinedIds();
-  const sessionId = input.session_id || "default";
   const file = join(stateDir(), "suggest.json");
+  const state = loadJson(file, {});
+  // id -> last time we suggested it (any session). Older state shapes are ignored.
+  const seen = state.seen && typeof state.seen === "object" ? state.seen : {};
 
-  const state = loadJson(file, { sessions: {} });
-  if (!state.sessions || typeof state.sessions !== "object") state.sessions = {};
-  const sess = (state.sessions[sessionId] ??= { suggested: [], sincelast: COOLDOWN });
-  sess.sincelast = (sess.sincelast ?? 0) + 1;
-  sess.ts = Date.now(); // touch for LRU pruning
+  const installed = installedSkillNames();
+  const declined = declinedIds();
+  const best = pickSuggestion(catalog, prompt, {
+    minInstalls: envNum("OMAKASE_SUGGEST_MIN_INSTALLS", PROACTIVE_DEFAULTS.minInstalls),
+    minStars: envNum("OMAKASE_SUGGEST_MIN_STARS", PROACTIVE_DEFAULTS.minStars),
+    skip: (e) =>
+      isInstalled(e, installed) || declined.has(e.id) || now - (seen[e.id] ?? 0) < REPEAT_MS,
+  });
+  if (!best) process.exit(0);
 
-  // Cooldown: only consider suggesting once every COOLDOWN prompts.
-  let context = null;
-  if (sess.sincelast >= COOLDOWN) {
-    // rank() returns entries sorted best→worst, scored against the prompt by the
-    // shared engine (name + description + tags + category, IDF-weighted). The
-    // first eligible entry above THRESHOLD is the best suggestion.
-    let best = null;
-    for (const r of rank(catalog, prompt)) {
-      if (r.score < THRESHOLD) break; // sorted desc — nothing below clears it
-      if (installed.has(r.entry.id)) continue;
-      if (declined.has(r.entry.id)) continue;
-      if (sess.suggested.includes(r.entry.id)) continue;
-      best = r;
-      break;
-    }
-    if (best) {
-      sess.suggested.push(best.entry.id);
-      sess.sincelast = 0;
-      const e = best.entry;
-      const why = best.reasons.slice(0, 3).join(", ");
-      const name = cleanText(e.name);
-      const description = cleanText(e.description);
-      context =
-        `[omakase suggest] The user's request looks related to: ${why}. ` +
-        `An installable skill matches and is NOT yet installed: "${name}" (id: ${e.id}) — ${description} ` +
-        `If it genuinely fits what they're doing right now, mention it in ONE sentence with WHY and ask if they ` +
-        `want it installed (omakase.install_skill, ask first). If it does not actually fit, say nothing and carry on. ` +
-        `Do not show a list; this is a single optional suggestion.`;
-    }
+  seen[best.entry.id] = now;
+  const ids = Object.keys(seen);
+  if (ids.length > MAX_SEEN) {
+    ids
+      .sort((a, b) => seen[a] - seen[b])
+      .slice(0, ids.length - MAX_SEEN)
+      .forEach((id) => delete seen[id]);
   }
+  writeStateAtomic(file, { seen });
+  recordNudge(sessionId, "suggest", now);
 
-  pruneSessions(state);
-  writeStateAtomic(file, state);
+  const e = best.entry;
+  const why = best.reasons.slice(0, 3).join(", ");
+  const proof = e.verified
+    ? "human-verified"
+    : `${e.installs.toLocaleString("en-US")} installs on skills.sh`;
+  const context =
+    `[omakase suggest] The user's request looks related to: ${why}. ` +
+    `An established skill (${proof}) matches and is NOT installed: "${cleanText(e.name)}" (id: ${e.id}) — ${cleanText(e.description)} ` +
+    `If it genuinely fits what they're doing right now, mention it in ONE sentence with WHY and ask if they ` +
+    `want it installed (omakase.install_skill, ask first). If it does not actually fit, say nothing and carry on. ` +
+    `Do not show a list; this is a single optional suggestion and the only one this session.`;
 
-  if (context) {
-    process.stdout.write(
-      JSON.stringify({
-        hookSpecificOutput: {
-          hookEventName: "UserPromptSubmit",
-          additionalContext: context,
-        },
-      })
-    );
-  }
+  process.stdout.write(
+    JSON.stringify({
+      hookSpecificOutput: { hookEventName: "UserPromptSubmit", additionalContext: context },
+    })
+  );
   process.exit(0);
 }
 

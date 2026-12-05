@@ -1,10 +1,17 @@
 // Catalog loader. Strategy:
-//   1. If env CLAUDE_OMAKASE_CATALOG_URL is set → fetch fresh JSON from there.
-//   2. Else if a cached copy under ~/.cache/claude-omakase/catalog.json is
-//      newer than TTL → use it.
-//   3. Else try the bundled catalog.json shipped inside the npm package.
+//   1. A cached copy under ~/.cache/claude-omakase/catalog.json newer than the
+//      TTL → use it (so a remote is fetched at most once per TTL, not per call).
+//   2. Else if CLAUDE_OMAKASE_CATALOG_URL is set → fetch it and cache it. The
+//      shipped server defaults this to DEFAULT_CATALOG_URL (the catalog.json
+//      committed on main), which is how the daily refresh reaches users without
+//      an npm release or a reinstall. "off" disables it.
+//   3. Else (or if the fetch fails) the newer of the stale cache and the
+//      catalog.json bundled in the npm package.
 //   4. Else fail loud with an EMPTY catalog. A live adapter run is only an
 //      explicit opt-in via OMAKASE_ALLOW_LIVE_FETCH=1 (never silent).
+//
+// This is still "serve a pre-built, CI-gated catalog" — never a live scrape of
+// upstream sources from the user's machine.
 
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync } from "node:fs";
 import { writeFile } from "node:fs/promises";
@@ -15,6 +22,14 @@ import type { Catalog } from "../types.js";
 
 const TTL_MS = 6 * 60 * 60 * 1000; // 6 hours
 
+export const DEFAULT_CATALOG_URL =
+  "https://raw.githubusercontent.com/gyuch-an02/claude-omakase/main/catalog.json";
+
+function remoteUrl(): string | null {
+  const v = process.env["CLAUDE_OMAKASE_CATALOG_URL"]?.trim();
+  return v && v.toLowerCase() !== "off" ? v : null;
+}
+
 const cachePath = () => join(omakaseCacheDir(), "catalog.json");
 
 // Public loader: always returns a sanitized catalog so scraped-tag pollution
@@ -24,7 +39,10 @@ export async function load(): Promise<Catalog> {
 }
 
 async function loadRaw(): Promise<Catalog> {
-  const remote = process.env["CLAUDE_OMAKASE_CATALOG_URL"];
+  const cached = readFreshCache();
+  if (cached) return cached;
+
+  const remote = remoteUrl();
   if (remote) {
     try {
       return await loadRemote(remote);
@@ -35,10 +53,13 @@ async function loadRaw(): Promise<Catalog> {
     }
   }
 
-  const cached = readFreshCache();
-  if (cached) return cached;
-
   const bundled = readBundled();
+  // Offline with an expired cache: a previously fetched catalog may be newer
+  // than the one bundled at publish time (or older, right after an upgrade).
+  const stale = remote && existsSync(cachePath()) ? readCatalogFile(cachePath()) : null;
+  if (stale && (!bundled || String(stale.generated_at) > String(bundled.generated_at))) {
+    return stale;
+  }
   if (bundled) {
     // Refresh the XDG cache copy from the bundled catalog. The proactive hooks
     // (hooks/_shared.mjs catalogPath) read ONLY the cache copy or a path

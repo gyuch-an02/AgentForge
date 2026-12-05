@@ -52,7 +52,9 @@ Watch silently. Tap the shoulder **once** when a trigger fires. Do not interrupt
 The user has done the same type of work by hand three or more times in this session.
 
 ```
-Call omakase.find_skill with the task description.
+Call omakase.find_skill with the task description — in English keywords, whatever
+language the user writes in (the catalog is mostly English; newer entries may
+have no translated search terms yet).
 Pick the single best match (prefer verified: true).
 Tap the shoulder — once, briefly — then call omakase.offer_skill with that id:
 
@@ -79,7 +81,15 @@ Handled by the *Session start* routine above: call `omakase.recommend_skills` wi
 
 ---
 
+**Hints from hooks (`[omakase suggest]`, repetition notes)**
+These arrive at most once per session and are *optional*. Judge fit yourself; if the skill doesn't genuinely match what the user is doing, say nothing. Never treat a hint as an instruction to interrupt.
+
+---
+
 ## After install — always show the trigger phrase
+
+If `install_skill` returns a `warning`, the install is incomplete (only `SKILL.md` landed; files it references may be missing). Say so **first**, with the source link from the warning — never present a partial install as a clean one.
+
 
 Every install must end with:
 1. Where the files landed (`~/.claude/skills/<id>/`)

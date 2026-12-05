@@ -32,6 +32,7 @@ When to call:
 
 Behavior:
   - claude_code_skill / claude_skill → drops files into ~/.claude/skills/<id>/, effective next Claude session.
+  - Community skills are mirrored as a whole directory (SKILL.md plus the scripts/references it points to). Nothing is executed. If the directory could not be listed, the result carries a \`warning\` — relay it.
   - Writes an install receipt under ~/.local/share/claude-omakase/installed/<id>.json.
 
 Returns a human-readable summary plus the receipt path.`;
@@ -53,9 +54,11 @@ export async function handle(args: z.infer<typeof installSkillInput>) {
     entry_snapshot: entry,
   };
 
-  const { skillDir } = await codeSkills.install(entry, { force: args.force });
+  const { skillDir, files, warning } = await codeSkills.install(entry, { force: args.force });
   record.skill_dir = skillDir;
-  const summary = `Installed skill "${entry.name}" at ${skillDir}. Claude will pick it up next session.`;
+  const summary =
+    `Installed skill "${entry.name}" at ${skillDir} (${files} file${files === 1 ? "" : "s"}). Claude will pick it up next session.` +
+    (warning ? ` WARNING: ${warning}` : "");
 
   await writeReceipt(record);
 
@@ -64,7 +67,10 @@ export async function handle(args: z.infer<typeof installSkillInput>) {
     summary,
     id: entry.id,
     skill_dir: record.skill_dir ?? null,
+    files,
+    ...(warning ? { warning } : {}),
     next_step:
+      (warning ? `FIRST tell the user plainly that the install is incomplete: ${warning} ` : "") +
       `Onboard the user now, in this order: ` +
       `(1) tell them the exact files landed at ${skillDir}; ` +
       `(2) give them the ONE trigger phrase to activate "${entry.name}" — read it from the skill's frontmatter if present; ` +

@@ -173,3 +173,140 @@ export function rank(entries, query, { limit = Infinity } = {}) {
   out.sort((a, b) => b.score - a.score || String(a.entry.id).localeCompare(String(b.entry.id)));
   return Number.isFinite(limit) ? out.slice(0, limit) : out;
 }
+
+// ---------------------------------------------------------------------------
+// Proactive gate — used ONLY by the omakase-suggest hook.
+//
+// rank() answers "which entries share words with this text", which is the right
+// question for an explicit find_skill search (Claude reranks the top few). It is
+// the WRONG question for interrupting someone unasked: measured on real usage,
+// "score >= 5" fired in 199 of 200 sessions (~7 nudges each, zero installs),
+// because a single rare token — the Korean filler "이게" inside one skill's
+// synonym list — scores 22. So an unprompted suggestion must also clear:
+//
+//   quality    the skill is human-verified, or people demonstrably install it
+//              (skills.sh installs) AND the repo is real (stars — installs alone
+//              are botted: 1M "installs" in 40-star repos exist). An upstream's
+//              "official" badge is NOT a shortcut: it is their claim, not our
+//              audit (docs/adr/0003);
+//   relevance  at least two distinct content words match (function words like
+//              "we", "than", "using" don't count), AND either
+//                - the prompt names the skill: every name word; or most of them
+//                  plus a description/synonym hit; or, for a one-word name, a
+//                  word that is rare among skills ("pptx" yes, "research" no);
+//                - or it contains a whole multi-word synonym phrase.
+//              One stray word never qualifies.
+//
+// Default is silence. Tunables are env-read by the hook, not here.
+
+export const PROACTIVE_DEFAULTS = { minInstalls: 1000, minStars: 200, maxPromptChars: 800 };
+
+// English function/filler words that are fine as search terms but prove
+// nothing about intent. Kept out of rank()'s STOPWORDS on purpose — explicit
+// search should stay permissive; only the unprompted gate is strict.
+const PROACTIVE_IGNORE = new Set(
+  (
+    "we us our they them their there here then than when where which who whom why how what " +
+    "not but if so no yes ok okay also just like more most much many some any all each other another " +
+    "same such only very too still again now new one two first last next out up down off over under " +
+    "after before between both about using used user users add added create make made write better " +
+    "improve good best let lets its has had were been being does did done got going go see look " +
+    "think know say said way thing things something anything everything text name names"
+  ).split(" ")
+);
+
+function normalizeWords(s) {
+  return String(s ?? "")
+    .toLowerCase()
+    .split(/[^a-z0-9가-힣]+/)
+    .filter(Boolean);
+}
+
+/** Worth interrupting for? Verified, or popular-per-skill in a credible repo. */
+export function isProactiveQuality(entry, opts = PROACTIVE_DEFAULTS) {
+  if (entry.verified) return true;
+  return (entry.installs ?? 0) >= opts.minInstalls && (entry.stars ?? 0) >= opts.minStars;
+}
+
+/**
+ * The single skill worth suggesting for `prompt`, or null (the common case).
+ * `skip(entry)` lets the caller exclude installed / declined / recently-shown
+ * entries. Returns { entry, reasons } with reasons = matched terms.
+ */
+export function pickSuggestion(entries, prompt, { skip = () => false, ...over } = {}) {
+  const opts = { ...PROACTIVE_DEFAULTS, ...over };
+  // A long prompt is usually pasted logs/code; its vocabulary matches anything.
+  // URLs carry words ("docs.google.com") that say nothing about the task.
+  const text = String(prompt ?? "")
+    .replace(/https?:\/\/\S+/g, " ")
+    .slice(0, opts.maxPromptChars);
+  const tokens = new Set(tokenize(text).filter((t) => !PROACTIVE_IGNORE.has(t)));
+  if (tokens.size < 2) return null;
+  const flat = ` ${normalizeWords(text).join(" ")}`;
+
+  const pool = entries.filter((e) => isProactiveQuality(e, opts) && !skip(e));
+  // A one-word skill name ("research", "health") is only evidence when the word
+  // is rare among skills; otherwise any prompt on the topic would "name" it.
+  const rareLimit = Math.max(3, Math.ceil(pool.length * 0.015));
+  const isRare = (word) => {
+    let n = 0;
+    for (const e of pool) {
+      if (tokenize(`${e.name} ${e.description}`).includes(word) && ++n > rareLimit) return false;
+    }
+    return true;
+  };
+
+  // A synonym phrase shared by many skills ("data analysis") identifies none.
+  let phraseCounts = null;
+  const isDistinctivePhrase = (key) => {
+    if (!phraseCounts) {
+      phraseCounts = new Map();
+      for (const e of pool) {
+        for (const k of new Set((e.search_terms ?? []).map((t) => normalizeWords(t).join(" ")))) {
+          phraseCounts.set(k, (phraseCounts.get(k) ?? 0) + 1);
+        }
+      }
+    }
+    return (phraseCounts.get(key) ?? 0) <= 3;
+  };
+  const rawPrompt = new Set(normalizeWords(text));
+
+  // Several skills can qualify (three "shadcn" skills do). Among the top-ranked
+  // qualifiers serve the one a chef would: human-verified, else most installed.
+  const qualified = [];
+  for (const r of rank(pool, text, { limit: 25 })) {
+    const reasons = r.reasons.filter((t) => tokens.has(t));
+    if (reasons.length < 2) continue;
+    // Name words as written (incl. filler: "figure-it-out") vs the meaningful
+    // ones ("figure"). Dropping filler must not turn a three-word name into a
+    // one-word name that any prompt containing "figure" satisfies.
+    const rawName = [...new Set(normalizeWords(r.entry.name).filter((w) => w.length >= 2))];
+    const nameWords = [...new Set(tokenize(r.entry.name))].filter((w) => !PROACTIVE_IGNORE.has(w));
+    const hits = nameWords.filter((w) => tokens.has(w)).length;
+    // Matched terms that are NOT just the name: evidence from the description
+    // or synonyms that the prompt is about what the skill does.
+    const extra = reasons.filter((t) => !nameWords.includes(t)).length;
+    const named =
+      nameWords.length >= 2
+        ? hits === nameWords.length ||
+          (hits >= 2 && hits >= Math.ceil(nameWords.length / 2) && extra >= 1)
+        : nameWords.length === 1 &&
+          hits === 1 &&
+          rawName.every((w) => rawPrompt.has(w)) &&
+          isRare(nameWords[0]);
+    // Contiguous, at a word start — scattered words are coincidence. No
+    // trailing boundary, so Korean particles still match ("이메일 초안을").
+    const phrase = (r.entry.search_terms ?? []).some((term) => {
+      const words = normalizeWords(term);
+      const key = words.join(" ");
+      return words.length >= 2 && flat.includes(` ${key}`) && isDistinctivePhrase(key);
+    });
+    if (named || phrase) qualified.push({ entry: r.entry, reasons });
+  }
+  qualified.sort(
+    (a, b) =>
+      Number(Boolean(b.entry.verified)) - Number(Boolean(a.entry.verified)) ||
+      (b.entry.installs ?? 0) - (a.entry.installs ?? 0)
+  );
+  return qualified[0] ?? null;
+}
