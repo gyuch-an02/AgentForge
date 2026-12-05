@@ -243,12 +243,19 @@ function seedJobs(): SeedJob[] {
     ...INTENT_SEEDS.map((q) => ({ q, searchTerm: q })),
   ];
   const seen = new Set<string>();
-  return jobs.filter((job) => {
+  const unique = jobs.filter((job) => {
     const key = `${job.category ?? ""}\0${job.q}`;
     if (seen.has(key)) return false;
     seen.add(key);
     return true;
   });
+  // The authenticated quota (50 requests/day, resets 00:00 UTC) covers fewer
+  // seeds than exist. Start each day where yesterday's budget ran out, so the
+  // whole seed list is walked over a few days; retainPrevious keeps what
+  // earlier days found.
+  const perDay = Math.max(1, Math.floor(MAX_REQUESTS / MAX_PAGES_PER_SEED));
+  const offset = (Math.floor(Date.now() / 86_400_000) * perDay) % unique.length;
+  return [...unique.slice(offset), ...unique.slice(0, offset)];
 }
 
 async function searchOnce(

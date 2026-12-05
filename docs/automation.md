@@ -25,7 +25,7 @@ Verification:
 
 ## Catalog refresh (daily, self-merging)
 
-`.github/workflows/catalog-refresh.yml` runs at 07:00 UTC:
+`.github/workflows/catalog-refresh.yml` runs at 00:13 UTC (just after the skillsmp quota reset):
 
 1. `build:catalog --probe` federates every adapter, prunes dead URLs, fills repo
    stars, and dedupes. Previous entries a run did not return are kept (a run

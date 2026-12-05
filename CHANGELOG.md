@@ -29,6 +29,7 @@ Driven by measuring real usage: on the maintainer's machine the suggest hook had
 
 ### Changed
 - **New skills reach users without a reinstall.** The server now follows the `catalog.json` committed on `main` (one cached GET per 6 h; `CLAUDE_OMAKASE_CATALOG_URL=off` opts out), and the plugin / printed MCP config run `claude-omakase@latest`. Previously the catalog only changed with an npm release that `npx` might never re-resolve. The cache TTL is now checked before the remote, so a configured remote is no longer fetched on every tool call.
+- **The daily refresh runs at 00:13 UTC, right after skillsmp's quota resets.** The authenticated quota is 50 requests/day (read from the API's `x-ratelimit-daily-*` headers; the workflow assumed 500), so the run now spends 48 requests at one page per seed and the adapter rotates its seed list by UTC day to cover every seed over a few days.
 - **Search synonyms are generated in CI.** `enrich-catalog` gained a Claude provider (`ANTHROPIC_API_KEY`, `claude-haiku-5-5`) and the daily refresh enriches new entries (most-installed first, capped per run) when that repo secret is set. The OpenAI-compatible path for local LLMs is unchanged. The chef skill now searches with English keywords so entries not yet enriched are still found from non-English requests.
 - Removed `docs/ai-log.md` (a requirement of the hackathon this project started in).
 - Catalog refresh PRs no longer wait for human review (see `docs/TRUST.md` → "Catalog refresh PRs" for why that is acceptable and what still is not automated).

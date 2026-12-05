@@ -211,6 +211,9 @@ test("fetch: includes CI-side intent seeds as deterministic search terms", async
     );
   };
 
+  // Seeds rotate by UTC day; pin day 0 so the budget reaches this seed.
+  const realNow = Date.now;
+  Date.now = () => 0;
   try {
     const entries = await fetchSkillsmp();
     const entry = entries.find((candidate) => candidate.id === "remote-debugger");
@@ -218,6 +221,28 @@ test("fetch: includes CI-side intent seeds as deterministic search terms", async
     assert.deepEqual(entry!.search_terms, ["browser automation"]);
   } finally {
     globalThis.fetch = originalFetch;
+    Date.now = realNow;
+  }
+});
+
+test("fetch: the seed list rotates by UTC day", async () => {
+  const originalFetch = globalThis.fetch;
+  const realNow = Date.now;
+  const firstQuery = async (day: number) => {
+    let first: string | null = null;
+    globalThis.fetch = async (input) => {
+      first ??= new URL(String(input)).searchParams.get("q");
+      return new Response(JSON.stringify({ success: true, data: { skills: [] } }), { status: 200 });
+    };
+    Date.now = () => day * 86_400_000;
+    await fetchSkillsmp();
+    return first;
+  };
+  try {
+    assert.notEqual(await firstQuery(0), await firstQuery(1));
+  } finally {
+    globalThis.fetch = originalFetch;
+    Date.now = realNow;
   }
 });
 
