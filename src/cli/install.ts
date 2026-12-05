@@ -82,7 +82,7 @@ function printRegistrationSnippet(): void {
     "mcpServers": {
       "omakase": {
         "command": "npx",
-        "args": ["-y", "claude-omakase"]
+        "args": ["-y", "claude-omakase@latest"]
       }
     }
   }`);

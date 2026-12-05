@@ -46,7 +46,11 @@ npm run web:install && npm run web:dev      # express API + vite UI (concurrentl
 
 Two-phase: **federation in CI/build time → serving at runtime.** They do not
 run together on the user's machine — the server reads a pre-built `catalog.json`,
-it does not fetch upstream sources live.
+it does not fetch upstream sources live. It DOES follow the published catalog:
+`server.ts` defaults `CLAUDE_OMAKASE_CATALOG_URL` to the `catalog.json` on
+`main` (TTL-cached in `src/catalog/cache.ts`; `off` disables), so the daily
+refresh reaches users without an npm release. The loader itself stays offline
+unless that env is set — tests rely on it.
 
 **Build time — `scripts/build-catalog.mjs` → `catalog.json`**
 - `src/adapters/index.ts` is the registry. Each adapter (`handpicked`,
@@ -102,7 +106,7 @@ it does not fetch upstream sources live.
 - `.claude-plugin/plugin.json` + `.claude-plugin/marketplace.json` make the repo
   installable via `/plugin marketplace add gyuch-an02/claude-omakase` →
   `/plugin install claude-omakase@omakase`. The plugin bundles the MCP server
-  (`.mcp.json`, runs `npx -y claude-omakase`), the chef skill
+  (`.mcp.json`, runs `npx -y claude-omakase@latest`), the chef skill
   (`skills/omakase-chef/`, the plugin default path), and the three hooks
   auto-registered via `hooks/hooks.json`.
 - Plugin hooks read `${CLAUDE_PLUGIN_ROOT}/hooks/`, whose `../catalog.json`

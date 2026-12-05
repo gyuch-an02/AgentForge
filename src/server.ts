@@ -7,7 +7,7 @@
 // Registered with Claude via:
 //   {
 //     "mcpServers": {
-//       "omakase": { "command": "npx", "args": ["-y", "claude-omakase"] }
+//       "omakase": { "command": "npx", "args": ["-y", "claude-omakase@latest"] }
 //     }
 //   }
 
@@ -31,6 +31,7 @@ import * as uninstallSkill from "./tools/uninstall-skill.js";
 import * as updateSkill from "./tools/update-skill.js";
 import * as doctor from "./tools/doctor.js";
 import * as offer from "./tools/offer.js";
+import { DEFAULT_CATALOG_URL } from "./catalog/cache.js";
 
 interface Tool {
   name: string;
@@ -52,6 +53,11 @@ export function packageVersion(): string {
 }
 
 async function main(): Promise<void> {
+  // The catalog is refreshed daily on main; follow it (cached, at most one GET
+  // per TTL) so users never have to reinstall to see new skills. Opt out with
+  // CLAUDE_OMAKASE_CATALOG_URL=off. Set here, not in the loader, so library
+  // callers and tests stay offline unless they ask for a remote.
+  process.env["CLAUDE_OMAKASE_CATALOG_URL"] ??= DEFAULT_CATALOG_URL;
   // stdout is reserved STRICTLY for the JSON-RPC stream. A single stray line on
   // stdout — from our code or any transitive dependency — corrupts the protocol
   // and makes the client report "failed to connect". Route all console chatter

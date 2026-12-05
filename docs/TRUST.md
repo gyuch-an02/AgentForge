@@ -145,7 +145,9 @@ npm run verify:catalog-rollback
 
 ## Privacy / outbound network
 
-No telemetry, no accounts. The only outbound calls are (a) catalog refresh and
+No telemetry, no accounts. The only outbound calls are (a) catalog refresh — the
+server GETs the committed `catalog.json` from this repo's `main` at most once per
+6 hours (no identifiers sent; `CLAUDE_OMAKASE_CATALOG_URL=off` disables it) — and
 (b) during an **approved** install: the skill's directory listing
 (`api.github.com`) and its file downloads. New endpoints require an
 issue first (see [`CONTRIBUTING.md`](../CONTRIBUTING.md) ground rules).

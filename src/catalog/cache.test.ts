@@ -141,3 +141,37 @@ test("load: valid remote catalog writes cache atomically without leaving temp fi
     await rm(cacheDir, { recursive: true, force: true });
   }
 });
+
+test("load: a fresh cache is served without touching the remote; 'off' disables the remote", async () => {
+  const cacheDir = await mkdtemp(join(tmpdir(), "omakase-cache-"));
+  const originalCache = process.env["XDG_CACHE_HOME"];
+  const originalRemote = process.env["CLAUDE_OMAKASE_CATALOG_URL"];
+  const originalFetch = globalThis.fetch;
+  let fetches = 0;
+  globalThis.fetch = async () => {
+    fetches++;
+    return new Response(
+      JSON.stringify({ version: 1, generated_at: "2026-12-01T00:00:00.000Z", entries: [] }),
+      { status: 200 }
+    );
+  };
+  process.env["XDG_CACHE_HOME"] = cacheDir;
+  process.env["CLAUDE_OMAKASE_CATALOG_URL"] = "https://example.invalid/catalog.json";
+  try {
+    assert.equal((await load()).generated_at, "2026-12-01T00:00:00.000Z");
+    await load();
+    assert.equal(fetches, 1, "second load is served from the cache within the TTL");
+
+    await rm(join(cacheDir, "claude-omakase"), { recursive: true, force: true });
+    process.env["CLAUDE_OMAKASE_CATALOG_URL"] = "off";
+    await load();
+    assert.equal(fetches, 1, "'off' never fetches");
+  } finally {
+    globalThis.fetch = originalFetch;
+    if (originalCache === undefined) delete process.env["XDG_CACHE_HOME"];
+    else process.env["XDG_CACHE_HOME"] = originalCache;
+    if (originalRemote === undefined) delete process.env["CLAUDE_OMAKASE_CATALOG_URL"];
+    else process.env["CLAUDE_OMAKASE_CATALOG_URL"] = originalRemote;
+    await rm(cacheDir, { recursive: true, force: true });
+  }
+});

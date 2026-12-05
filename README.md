@@ -82,7 +82,7 @@ Restart your Claude session and the chef is active. No `settings.json` editing, 
 npx -y -p claude-omakase claude-omakase-install
 
 # 2. Add the MCP server to your Claude Code config
-claude mcp add omakase -- npx -y claude-omakase
+claude mcp add omakase -- npx -y claude-omakase@latest
 ```
 
 The manual path copies the hooks but **does not register them** — opt in by pasting the printed snippet into your `settings.json` (see [Proactive hooks](#proactive-hooks-optional)). Don't combine both paths: the plugin already registers the hooks, so adding the snippet too would run every hook twice.
@@ -99,7 +99,7 @@ Add this to your MCP host config file and restart the host:
   "mcpServers": {
     "omakase": {
       "command": "npx",
-      "args": ["-y", "claude-omakase"]
+      "args": ["-y", "claude-omakase@latest"]
     }
   }
 }
@@ -282,7 +282,7 @@ Tunable via env vars: `OMAKASE_NUDGES_PER_SESSION` (default 1) and `OMAKASE_NUDG
 
 ## Catalog
 
-The catalog is federated from multiple sources in CI. Adapters generate entries; a daily CI job opens a PR when the committed catalog drifts and **merges it automatically once CI passes** (see [`docs/automation.md`](docs/automation.md)). Runtime serving reads the committed/cached catalog; it does not scrape upstream sources on the user's machine.
+The catalog is federated from multiple sources in CI. Adapters generate entries; a daily CI job opens a PR when the committed catalog drifts and **merges it automatically once CI passes** (see [`docs/automation.md`](docs/automation.md)). **You never reinstall to get new skills:** the server follows the catalog committed on `main` (one cached GET per 6 hours to `raw.githubusercontent.com`; set `CLAUDE_OMAKASE_CATALOG_URL=off` to stay on the bundled copy), and the MCP config runs `claude-omakase@latest` so code updates arrive on the next session too. It never scrapes upstream sources on your machine.
 
 | Adapter | Source | Notes |
 |---|---|---|
@@ -310,9 +310,9 @@ Everything Omakase writes stays on your machine:
 | `~/.claude/skills/<id>/` | Installed skill files |
 | `~/.config/claude-omakase/profile.json` | Your profile (role, languages, tools) |
 | `~/.local/share/claude-omakase/installed/` | Install receipts |
-| `~/.cache/claude-omakase/catalog.json` | Cached remote catalog, when `CLAUDE_OMAKASE_CATALOG_URL` is configured |
+| `~/.cache/claude-omakase/catalog.json` | Cached copy of the published catalog |
 
-No telemetry. No accounts. Outbound calls happen only for configured remote catalog refresh and, when you approve an install, the skill's directory listing (`api.github.com`) and file downloads.
+No telemetry. No accounts. Outbound calls happen only for the catalog refresh (a plain GET of the public `catalog.json` on GitHub, at most every 6 hours; `CLAUDE_OMAKASE_CATALOG_URL=off` disables it) and, when you approve an install, the skill's directory listing (`api.github.com`) and file downloads.
 
 ## Trust & safety
 
