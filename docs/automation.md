@@ -33,17 +33,22 @@ Verification:
    so an adapter that fails or returns nothing loses nothing. `github-skills`
    is the exception: it is a rolling sample, retained only when it failed. A
    result >30% smaller than the committed catalog is refused.
-2. `create-pull-request` opens/updates `chore/catalog-refresh` (label `catalog`).
-3. The workflow dispatches `ci.yml` on that branch — PRs opened with
+2. `enrich:catalog --limit 1000` adds EN/KO `search_terms` to entries that have
+   none (most-installed first) with `claude-haiku-5-5`. Skipped when the
+   `ANTHROPIC_API_KEY` secret is absent; failures do not block the refresh —
+   unenriched entries are retried the next day.
+3. `create-pull-request` opens/updates `chore/catalog-refresh` (label `catalog`).
+4. The workflow dispatches `ci.yml` on that branch — PRs opened with
    `GITHUB_TOKEN` do not fire `pull_request` workflows, so without this the
    required check never reports — and enables squash auto-merge. CI includes the
    offline catalog contract (`scripts/catalog-contract.test.mjs`).
-4. **Last**, the job fails if any adapter produced nothing. A red run with a
+5. **Last**, the job fails if any adapter produced nothing. A red run with a
    merged PR means "published what worked, one source needs attention" — read the
    *Federate catalog* step log.
 
 Secrets: `CLAUDE_OMAKASE_SKILLSMP_TOKEN` (optional; without it skillsmp runs on
-the anonymous quota, ≤60 requests/run). `GITHUB_TOKEN` is automatic.
+the anonymous quota, ≤60 requests/run) and `ANTHROPIC_API_KEY` (optional; without
+it new entries get no search synonyms). `GITHUB_TOKEN` is automatic.
 
 When a run is red:
 
@@ -52,6 +57,7 @@ When a run is red:
 | `skillsmp: … failed: HTTP 400` on every seed | API contract changed (in 2026 the max `limit` dropped 100→50) | Re-read `https://skillsmp.com/openapi.json`, update `src/adapters/skillsmp.ts` |
 | `consecutive 429s … quota exhausted` | Anonymous/daily quota spent | Add or rotate `CLAUDE_OMAKASE_SKILLSMP_TOKEN` |
 | `GitHub code search failed: HTTP 4xx` | Code-search rate limit (10/min) | Usually transient; the adapter already retries once |
+| Enrich step: `failed/empty` equals the batch size | Every Claude call failed (key, quota, request shape) | Read the `failed <id>: …` lines; rotate the key or fix `askClaude` in `scripts/enrich-catalog.mjs` |
 | `Refusing to write: catalog would shrink` | Several sources broke at once | Fix the sources; `--allow-shrink` only for a deliberate prune |
 
 ## Dependency updates
