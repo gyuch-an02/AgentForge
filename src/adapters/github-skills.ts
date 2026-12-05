@@ -16,6 +16,34 @@ const SEARCH_QUERY = "filename%3ASKILL.md+in%3Apath";
 const PER_PAGE = 100; // GitHub code-search max page size
 const MAX_PAGES = 10; // bound: up to 1000 results per build (GitHub caps total at 1000)
 
+// Code search allows 10 requests/minute. Pace pages under that, and on a
+// 403/429 wait for the window to reset once before giving up — the daily CI run
+// was dying on page 1 with a bare 429 and contributing nothing.
+const PAGE_INTERVAL_MS = 6500;
+const MAX_RATE_WAIT_MS = 70_000;
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+function rateLimitWaitMs(res: Response): number {
+  const retryAfter = Number(res.headers.get("retry-after"));
+  if (Number.isFinite(retryAfter) && retryAfter > 0) return retryAfter * 1000;
+  const reset = Number(res.headers.get("x-ratelimit-reset"));
+  if (Number.isFinite(reset) && reset > 0) return Math.max(0, reset * 1000 - Date.now()) + 1000;
+  return 60_000;
+}
+
+async function searchPage(page: number): Promise<Response> {
+  const get = () =>
+    globalThis.fetch(searchUrl(page), { signal: AbortSignal.timeout(20_000), headers: buildHeaders() });
+  let res = await get();
+  if (res.status === 429 || res.status === 403) {
+    const wait = Math.min(rateLimitWaitMs(res), MAX_RATE_WAIT_MS);
+    console.error(`github-skills: page ${page} rate-limited (HTTP ${res.status}); retrying in ${Math.round(wait / 1000)}s`);
+    await sleep(wait);
+    res = await get();
+  }
+  return res;
+}
+
 function searchUrl(page: number): string {
   return `https://api.github.com/search/code?q=${SEARCH_QUERY}&type=code&per_page=${PER_PAGE}&page=${page}`;
 }
@@ -58,10 +86,8 @@ export async function fetch(): Promise<Entry[]> {
   // the apparent total massively — dedupe by entry id (repo+path) collapses the
   // obvious duplicates within a build.
   for (let page = 1; page <= MAX_PAGES; page++) {
-    const res = await globalThis.fetch(searchUrl(page), {
-      signal: AbortSignal.timeout(20_000),
-      headers: buildHeaders(),
-    });
+    if (page > 1) await sleep(PAGE_INTERVAL_MS);
+    const res = await searchPage(page);
     if (!res.ok) {
       if (page === 1) throw new Error(`GitHub code search failed: HTTP ${res.status}`);
       console.error(`github-skills: page ${page} failed (HTTP ${res.status}); stopping`);
@@ -184,12 +210,12 @@ function fallbackName(item: GitHubCodeSearchItem): string {
   return item.repository?.full_name?.split("/")[1] ?? "GitHub Skill";
 }
 
-function parseFrontmatter(body: string): string {
+export function parseFrontmatter(body: string): string {
   const match = body.match(/^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/);
   return match?.[1] ?? "";
 }
 
-function readFrontmatterScalar(frontmatter: string, key: string): string | null {
+export function readFrontmatterScalar(frontmatter: string, key: string): string | null {
   const match = frontmatter.match(new RegExp(`^${escapeRegExp(key)}:\\s*(.+?)\\s*$`, "m"));
   if (!match?.[1]) return null;
   return stripYamlQuotes(match[1].trim());

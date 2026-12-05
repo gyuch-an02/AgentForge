@@ -202,3 +202,11 @@ test("malformed stdin exits cleanly without output", () => {
   assert.equal(res.status, 0);
   assert.equal(res.stdout.trim(), "");
 });
+
+test("repetition nudges draw from the shared budget: a second habit in the same session stays quiet", () => {
+  const home = freshHome();
+  assert.notEqual(repeat("pytest tests/", 3, home), "", "first habit nudges");
+  assert.equal(repeat("ruff check src/", 3, home), "", "second habit, same session → budget spent");
+  const env = { OMAKASE_NUDGES_PER_SESSION: "5" };
+  assert.notEqual(repeat("mypy src/", 3, home, env), "", "control: with budget it would nudge");
+});

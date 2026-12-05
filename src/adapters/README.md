@@ -31,6 +31,19 @@ Optional but encouraged: `homepage`, `version`, `license`, `requirements`.
 - Set `verified: true` for entries you have not personally audited.
 - Fetch data at MCP-server runtime. All network IO happens inside `scripts/build-catalog.mjs` and the result is baked into `catalog.json` shipped with the npm package.
 
+## After the adapters run
+
+`scripts/build-catalog.mjs` post-processes the merged list, so adapters should
+NOT do these themselves:
+
+- **Stars** — entries without `stars` get the repo's star count (batched GraphQL).
+- **Dedupe** — the same repo path from two adapters, and mirror repos with an
+  identical name + description, collapse into one entry (verified > installs >
+  stars > shorter id). Emit every skill you find; don't pre-filter mirrors.
+- **Carry-over** — if your adapter throws or returns `[]`, its previous entries
+  are kept and the daily job turns red. Throw on real failure; never return a
+  partial list you know is broken.
+
 ## Build pipeline
 
 `scripts/build-catalog.mjs` imports `adapters/index.ts`, calls `fetchAll()`, writes the merged result to `catalog.json` at the repo root, and runs a soft package-existence check against npm/PyPI for every `install.command` of type `npx` / `uvx`. CI fails on hard schema errors, soft-warns on missing packages.

@@ -12,6 +12,7 @@
 
 import type { Entry } from "../types.js";
 import { fetch as fetchHandpicked } from "./handpicked.js";
+import { fetch as fetchSkillsSh } from "./skills-sh.js";
 import { fetch as fetchSkillsmp } from "./skillsmp.js";
 import { fetch as fetchGithubSkills } from "./github-skills.js";
 
@@ -26,6 +27,12 @@ export const adapters: Adapter[] = [
     name: "handpicked",
     description: "Local overlay: verified entries, blocklist, command overrides.",
     fetch: fetchHandpicked,
+  },
+  {
+    name: "skills-sh",
+    description:
+      "skills.sh install leaderboard — the only source with a per-skill popularity signal (installs).",
+    fetch: fetchSkillsSh,
   },
   {
     name: "skillsmp",
@@ -61,6 +68,17 @@ export function selectAdapters(names?: string[]): Adapter[] {
 }
 
 export async function fetchAll(adapterNames?: string[]): Promise<Entry[]> {
+  return (await fetchAllDetailed(adapterNames)).entries;
+}
+
+// Same federation, but also reports WHICH adapters produced nothing (threw or
+// returned []). build-catalog uses `failed` to carry over those adapters'
+// previous entries and to turn the refresh job red — a swallowed failure is how
+// the catalog once sat frozen for six months behind a green workflow.
+export async function fetchAllDetailed(
+  adapterNames?: string[]
+): Promise<{ entries: Entry[]; failed: string[] }> {
+  const failed: string[] = [];
   const byId = new Map<string, Entry>();
   for (const adapter of selectAdapters(adapterNames)) {
     let entries: Entry[];
@@ -68,6 +86,7 @@ export async function fetchAll(adapterNames?: string[]): Promise<Entry[]> {
       entries = await adapter.fetch();
     } catch (e) {
       console.error(`adapter ${adapter.name} failed: ${(e as Error).message}`);
+      failed.push(adapter.name);
       continue;
     }
     if (entries.length === 0) {
@@ -78,6 +97,7 @@ export async function fetchAll(adapterNames?: string[]): Promise<Entry[]> {
       console.error(
         `adapter ${adapter.name} returned 0 entries — possible upstream breakage (auth, API shape, rate limit).`
       );
+      failed.push(adapter.name);
     }
     for (const entry of entries) {
       const existing = byId.get(entry.id);
@@ -90,7 +110,7 @@ export async function fetchAll(adapterNames?: string[]): Promise<Entry[]> {
       byId.set(entry.id, mergePreservingFirst(existing, entry));
     }
   }
-  return [...byId.values()].sort((a, b) => a.id.localeCompare(b.id));
+  return { entries: [...byId.values()].sort((a, b) => a.id.localeCompare(b.id)), failed };
 }
 
 function mergePreservingFirst(first: Entry, second: Entry): Entry {

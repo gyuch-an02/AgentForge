@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, mkdirSync, writeFileSync, readFileSync } from "node:fs";
+import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -10,7 +10,7 @@ const HOOK = fileURLToPath(new URL("./omakase-suggest.mjs", import.meta.url));
 
 const ENTRY = {
   id: "python-cli",
-  name: "Python CLI Helper",
+  name: "Python CLI",
   type: "claude_code_skill",
   description: "Build CLI tools in Python.",
   tags: ["python", "cli"],
@@ -49,56 +49,137 @@ function ctxOf(stdout) {
   return JSON.parse(stdout.trim()).hookSpecificOutput.additionalContext;
 }
 
-test("a prompt matching a catalog skill nudges with id and WHY", () => {
-  const home = freshHome();
-  const cache = makeCache([ENTRY]);
-  const out = run("help me build a python cli tool", { home, cache }).stdout.trim();
-  const ctx = ctxOf(out);
+// A popular, credible, unverified skill — what a skills.sh entry looks like.
+const POPULAR = {
+  ...ENTRY,
+  id: "acme-skills-pdf-forms",
+  name: "pdf-forms",
+  description: "Fill and extract PDF forms.",
+  tags: ["skills-sh"],
+  verified: false,
+  installs: 50_000,
+  stars: 4_000,
+};
+const PROMPT = "help me build a python cli tool";
+const fires = (res) => res.stdout.trim() !== "";
+
+test("a prompt naming a verified catalog skill nudges with id and WHY", () => {
+  const ctx = ctxOf(run(PROMPT, { home: freshHome(), cache: makeCache([ENTRY]) }).stdout);
   assert.match(ctx, /omakase suggest/);
   assert.match(ctx, /python-cli/);
-  assert.match(ctx, /Python CLI Helper/);
+  assert.match(ctx, /Python CLI/);
+  assert.match(ctx, /human-verified/);
 });
 
-test("a too-short prompt stays silent", () => {
-  const home = freshHome();
+test("too-short prompts, unrelated prompts and slash commands stay silent", () => {
   const cache = makeCache([ENTRY]);
-  assert.equal(run("py cli", { home, cache }).stdout.trim(), "");
+  for (const p of ["py cli", "what is the weather forecast tomorrow", "/python cli helper please"]) {
+    assert.equal(fires(run(p, { home: freshHome(), cache })), false, p);
+  }
 });
 
-test("an unrelated prompt stays silent", () => {
+test("one stray matching word is never enough (the '이게' regression)", () => {
+  const trace = {
+    ...ENTRY,
+    id: "trace",
+    name: "trace",
+    description: "Trace design decisions through session history.",
+    tags: [],
+    search_terms: ["이게 어디서 왔는지", "어떻게 결정했는지"],
+  };
+  const cache = makeCache([trace]);
+  assert.equal(fires(run("이게 뭐야 설명해줘 좀 자세히", { home: freshHome(), cache })), false);
+  assert.equal(fires(run("이게 어떻게 동작하는지 알려줘", { home: freshHome(), cache })), false);
+});
+
+test("a whole synonym phrase in the prompt qualifies (Korean prompt, English skill)", () => {
+  const email = {
+    ...ENTRY,
+    id: "email-draft",
+    name: "email-draft",
+    description: "Draft professional emails.",
+    tags: [],
+    search_terms: ["이메일 초안"],
+  };
+  const res = run("교수님께 보낼 이메일 초안 좀 써줘", { home: freshHome(), cache: makeCache([email]) });
+  assert.match(ctxOf(res.stdout), /email-draft/);
+});
+
+test("quality floor: unverified needs installs AND a credible repo", () => {
+  const prompt = "fill out these pdf forms for me";
+  const ok = run(prompt, { home: freshHome(), cache: makeCache([POPULAR]) });
+  assert.match(ctxOf(ok.stdout), /50,000 installs/);
+
+  const nobody = { ...POPULAR, installs: 3 };
+  const botted = { ...POPULAR, installs: 1_000_000, stars: 39 };
+  const unknown = { ...POPULAR, installs: undefined, stars: 300_000 }; // repo stars only
+  for (const e of [nobody, botted, unknown]) {
+    assert.equal(fires(run(prompt, { home: freshHome(), cache: makeCache([e]) })), false);
+  }
+  const official = { ...botted, source_trust: "official" };
+  assert.equal(fires(run(prompt, { home: freshHome(), cache: makeCache([official]) })), true);
+});
+
+test("at most one nudge per session, even for a different skill", () => {
+  const home = freshHome();
+  const cache = makeCache([ENTRY, POPULAR]);
+  assert.equal(fires(run(PROMPT, { home, cache })), true);
+  assert.equal(fires(run("fill out these pdf forms for me", { home, cache })), false);
+});
+
+test("a skill already shown is not shown again in a later session", () => {
   const home = freshHome();
   const cache = makeCache([ENTRY]);
+  assert.equal(fires(run(PROMPT, { home, cache, sessionId: "a" })), true);
+  assert.equal(fires(run(PROMPT, { home, cache, sessionId: "b" })), false);
   assert.equal(
-    run("what is the weather forecast tomorrow", { home, cache }).stdout.trim(),
-    ""
+    fires(run(PROMPT, { home, cache, sessionId: "c", env: { OMAKASE_SUGGEST_REPEAT_DAYS: "0" } })),
+    true,
+    "control: repeat window disabled"
   );
 });
 
-test("the same skill is suggested at most once per session", () => {
+test("the daily budget caps nudges across sessions", () => {
   const home = freshHome();
+  const skills = ["alpha", "bravo", "delta"].map((w) => ({
+    ...ENTRY,
+    id: `${w}-helper`,
+    name: `${w} helper`,
+    description: `Does ${w} things.`,
+    tags: [],
+  }));
+  const cache = makeCache(skills);
+  const env = { OMAKASE_NUDGES_PER_DAY: "2" };
+  const ask = (w, sessionId) => fires(run(`please use the ${w} helper now`, { home, cache, sessionId, env }));
+  assert.equal(ask("alpha", "s1"), true);
+  assert.equal(ask("bravo", "s2"), true);
+  assert.equal(ask("delta", "s3"), false, "third session is over the daily budget");
+});
+
+test("an installed skill is never suggested — by id, by symlink, or by plain name", () => {
   const cache = makeCache([ENTRY]);
-  const env = { OMAKASE_SUGGEST_COOLDOWN: "1" };
-  assert.notEqual(
-    run("build a python cli tool", { home, cache, env }).stdout.trim(),
-    "",
-    "first prompt suggests"
-  );
+
+  const byId = freshHome();
+  mkdirSync(join(byId, ".claude", "skills", "python-cli"), { recursive: true });
+  assert.equal(fires(run(PROMPT, { home: byId, cache })), false);
+
+  // Other installers (npx skills add) leave symlinks, which Dirent.isDirectory() misses.
+  const bySymlink = freshHome();
+  const target = mkdtempSync(join(tmpdir(), "omk-skill-"));
+  mkdirSync(join(bySymlink, ".claude", "skills"), { recursive: true });
+  symlinkSync(target, join(bySymlink, ".claude", "skills", "python-cli"));
+  assert.equal(fires(run(PROMPT, { home: bySymlink, cache })), false);
+
+  // …and under the skill's name rather than our catalog id.
+  const byName = freshHome();
+  mkdirSync(join(byName, ".claude", "skills", "pdf-forms"), { recursive: true });
   assert.equal(
-    run("another python cli tool please", { home, cache, env }).stdout.trim(),
-    "",
-    "already suggested this session → silent"
+    fires(run("fill out these pdf forms for me", { home: byName, cache: makeCache([POPULAR]) })),
+    false
   );
-});
-
-test("an already-installed skill is never suggested", () => {
-  const home = freshHome();
-  mkdirSync(join(home, ".claude", "skills", "python-cli"), { recursive: true });
-  const cache = makeCache([ENTRY]);
-  assert.equal(run("build a python cli tool", { home, cache }).stdout.trim(), "");
 });
 
 test("a permanently declined skill ('never') is not suggested", () => {
-  const home = freshHome();
   const cache = makeCache([ENTRY]);
   // offer_skill writes declines to $XDG_DATA_HOME/claude-omakase/declined.json.
   const data = mkdtempSync(join(tmpdir(), "omk-data-"));
@@ -107,62 +188,30 @@ test("a permanently declined skill ('never') is not suggested", () => {
     join(data, "claude-omakase", "declined.json"),
     JSON.stringify({ declined: ["python-cli"] })
   );
-  const env = { XDG_DATA_HOME: data };
-
-  assert.equal(
-    run("build a python cli tool", { home, cache, env }).stdout.trim(),
-    "",
-    "declined skill must stay silent"
-  );
-
-  // Sanity: same prompt with an EMPTY data dir does suggest.
+  assert.equal(fires(run(PROMPT, { home: freshHome(), cache, env: { XDG_DATA_HOME: data } })), false);
   const emptyData = mkdtempSync(join(tmpdir(), "omk-data-"));
-  assert.notEqual(
-    run("build a python cli tool", {
-      home: freshHome(),
-      cache,
-      env: { XDG_DATA_HOME: emptyData },
-    }).stdout.trim(),
-    "",
+  assert.equal(
+    fires(run(PROMPT, { home: freshHome(), cache, env: { XDG_DATA_HOME: emptyData } })),
+    true,
     "control: suggests when not declined"
   );
 });
 
 test("control characters in catalog text are stripped from the nudge", () => {
-  const home = freshHome();
-  const cache = makeCache([{ ...ENTRY, name: "Python\nCLI\tHelper" }]);
-  const ctx = ctxOf(run("build a python cli tool", { home, cache }).stdout.trim());
+  const cache = makeCache([{ ...ENTRY, name: "Python\nCLI" }]);
+  const ctx = ctxOf(run(PROMPT, { home: freshHome(), cache }).stdout.trim());
   assert.doesNotMatch(ctx, /\n|\t/, "raw newlines/tabs must not reach the nudge");
-  assert.match(ctx, /Python CLI Helper/, "collapsed to single spaces");
+  assert.match(ctx, /Python CLI/, "collapsed to single spaces");
 });
 
-test("tracked sessions are pruned to the cap (suggest.json can't grow unbounded)", () => {
+test("state files are valid JSON and survive the pre-0.8 suggest.json shape", () => {
   const home = freshHome();
-  const cache = makeCache([ENTRY]);
-  // Seed 5 old sessions, then run a 6th with a cap of 2.
-  const stateDir = join(home, ".claude", "omakase-state");
-  mkdirSync(stateDir, { recursive: true });
-  const sessions = {};
-  for (let i = 0; i < 5; i++) sessions[`old${i}`] = { suggested: [], sincelast: 0, ts: i + 1 };
-  writeFileSync(join(stateDir, "suggest.json"), JSON.stringify({ sessions }));
-  run("build a python cli tool", {
-    home,
-    cache,
-    sessionId: "new",
-    env: { OMAKASE_SUGGEST_MAX_SESSIONS: "2" },
-  });
-  const state = JSON.parse(readFileSync(join(stateDir, "suggest.json"), "utf8"));
-  const ids = Object.keys(state.sessions);
-  assert.equal(ids.length, 2, "pruned to MAX_SESSIONS");
-  assert.ok(ids.includes("new"), "the current session is kept");
-});
-
-test("state is written as valid parseable JSON (atomic write)", () => {
-  const home = freshHome();
-  const cache = makeCache([ENTRY]);
-  run("build a python cli tool", { home, cache });
-  const raw = readFileSync(join(home, ".claude", "omakase-state", "suggest.json"), "utf8");
-  assert.doesNotThrow(() => JSON.parse(raw));
+  const dir = join(home, ".claude", "omakase-state");
+  mkdirSync(dir, { recursive: true });
+  writeFileSync(join(dir, "suggest.json"), JSON.stringify({ sessions: { old: { suggested: ["x"] } } }));
+  assert.equal(fires(run(PROMPT, { home, cache: makeCache([ENTRY]) })), true);
+  assert.ok(JSON.parse(readFileSync(join(dir, "suggest.json"), "utf8")).seen["python-cli"]);
+  assert.equal(JSON.parse(readFileSync(join(dir, "nudges.json"), "utf8")).log.length, 1);
 });
 
 test("malformed stdin exits cleanly without output", () => {

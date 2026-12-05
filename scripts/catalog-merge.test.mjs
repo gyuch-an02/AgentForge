@@ -1,6 +1,73 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mergeSelectedAdapters, carryOverEnrichment } from "./catalog-merge.mjs";
+import {
+  mergeSelectedAdapters,
+  carryOverEnrichment,
+  carryOverFailedAdapters,
+  dedupeEntries,
+  repoPathKey,
+} from "./catalog-merge.mjs";
+
+const skill = (id, repoPath, extra = {}) => ({
+  id,
+  name: id,
+  description: "",
+  tags: [],
+  verified: false,
+  install: { skill_files: [{ source: `https://raw.githubusercontent.com/${repoPath}`, target: "SKILL.md" }] },
+  source: { adapter: "skillsmp" },
+  ...extra,
+});
+
+test("carryOverFailedAdapters: a failed adapter keeps its previous entries, healthy ones are replaced", () => {
+  const previous = [entry("old-smp", "skillsmp"), entry("old-gh", "github-skills"), entry("hp", "handpicked")];
+  const fresh = [entry("hp", "handpicked"), entry("new-gh", "github-skills")];
+  assert.deepEqual(
+    carryOverFailedAdapters(previous, fresh, ["skillsmp"]).map((e) => e.id),
+    ["hp", "new-gh", "old-smp"]
+  );
+  assert.equal(carryOverFailedAdapters(previous, fresh, []), fresh);
+});
+
+test("repoPathKey: ignores the branch so HEAD and main are the same file", () => {
+  assert.equal(
+    repoPathKey("https://raw.githubusercontent.com/A/B/HEAD/skills/x/SKILL.md"),
+    repoPathKey("https://raw.githubusercontent.com/a/b/main/skills/x/SKILL.md")
+  );
+  assert.equal(repoPathKey("https://example.com/SKILL.md"), null);
+});
+
+test("dedupeEntries: same repo path from two adapters collapses, signals merge", () => {
+  const out = dedupeEntries([
+    skill("smp-long-id-for-tdd", "o/r/main/tdd/SKILL.md", { stars: 50, search_terms: ["테스트"] }),
+    skill("o-r-tdd", "o/r/HEAD/tdd/SKILL.md", { installs: 900 }),
+  ]);
+  assert.equal(out.length, 1);
+  assert.equal(out[0].id, "o-r-tdd"); // installs beat stars
+  assert.equal(out[0].stars, 50);
+  assert.deepEqual(out[0].search_terms, ["테스트"]);
+});
+
+test("dedupeEntries: a mirror repo with identical name+description collapses into the stronger copy", () => {
+  const description = "Summarize a pull request diff into a reviewer-friendly changelog entry.";
+  const out = dedupeEntries([
+    skill("mirror-registry-pr-summary", "mirror/registry/main/a/SKILL.md", { name: "pr-summary", description }),
+    skill("orig-pr-summary", "orig/skills/main/pr-summary/SKILL.md", { name: "pr-summary", description, stars: 900 }),
+    skill("other", "x/y/main/SKILL.md", { name: "pr-summary", description: "short" }),
+  ]);
+  assert.deepEqual(out.map((e) => e.id), ["orig-pr-summary", "other"]);
+});
+
+test("dedupeEntries: a verified entry always survives", () => {
+  const description = "Interview the user relentlessly about a plan until it is airtight.";
+  const out = dedupeEntries([
+    skill("grill-me", "me/omakase/main/skills/grill-me/SKILL.md", { name: "grill-me", description, verified: true }),
+    skill("big-grill-me", "big/skills/HEAD/grill-me/SKILL.md", { name: "grill-me", description, installs: 1e6 }),
+  ]);
+  assert.equal(out.length, 1);
+  assert.equal(out[0].id, "grill-me");
+  assert.equal(out[0].installs, 1e6);
+});
 
 test("mergeSelectedAdapters: default mode returns refreshed entries", () => {
   const refreshed = [entry("new", "handpicked")];

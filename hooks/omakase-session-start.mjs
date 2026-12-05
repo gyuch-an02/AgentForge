@@ -21,7 +21,15 @@
  */
 
 import { join } from "node:path";
-import { readStdin, stateDir, loadJson, writeStateAtomic } from "./_shared.mjs";
+import {
+  readStdin,
+  stateDir,
+  loadJson,
+  writeStateAtomic,
+  loadCatalogEntries,
+  installedSkillNames,
+  isInstalled,
+} from "./_shared.mjs";
 
 const cooldownHoursRaw = Number(process.env.OMAKASE_SESSION_COOLDOWN_HOURS);
 const cooldownHours = Number.isFinite(cooldownHoursRaw) ? Math.max(0, cooldownHoursRaw) : 24;
@@ -46,6 +54,15 @@ function main() {
 
   const source = String(input.source || "startup");
   if (!FRESH_SOURCES.has(source)) process.exit(0);
+
+  // Onboarded users owe us nothing: if every starter-pack staple is already on
+  // disk there is no gap to offer, and the routine below would only cost them a
+  // tool call per day to learn that. (Unknown catalog → fall through and ask.)
+  const pack = loadCatalogEntries().filter((e) => (e.tags ?? []).includes("starter-pack"));
+  if (pack.length > 0) {
+    const names = installedSkillNames();
+    if (pack.every((e) => isInstalled(e, names))) process.exit(0);
+  }
 
   const now = Date.now();
   const file = join(stateDir(), "session.json");

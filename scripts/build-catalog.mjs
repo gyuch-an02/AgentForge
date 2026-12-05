@@ -5,13 +5,26 @@
 //   node scripts/build-catalog.mjs           # fast: no URL probing
 //   node scripts/build-catalog.mjs --probe   # also HEAD-checks skill_files URLs
 //   node scripts/build-catalog.mjs --adapter handpicked
+//   node scripts/build-catalog.mjs --allow-shrink   # accept a >30% drop (deliberate prune)
+//
+// Self-defence (the catalog once froze for six months behind a green workflow):
+//   - an adapter that fails or returns nothing keeps its PREVIOUS entries;
+//   - the names of failed adapters go to $GITHUB_OUTPUT (`failed`) so the
+//     workflow can turn red AFTER still publishing what the healthy ones found;
+//   - a result more than 30% smaller than the previous catalog is refused.
 
 import { readFile, writeFile } from "node:fs/promises";
-import { existsSync, readFileSync } from "node:fs";
+import { appendFileSync, existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseCatalogArgs } from "./catalog-options.mjs";
-import { mergeSelectedAdapters, carryOverEnrichment } from "./catalog-merge.mjs";
+import {
+  mergeSelectedAdapters,
+  carryOverEnrichment,
+  carryOverFailedAdapters,
+  dedupeEntries,
+  repoPathKey,
+} from "./catalog-merge.mjs";
 import { loadDotEnv } from "./enrich-catalog.mjs";
 
 const repoRoot = dirname(dirname(fileURLToPath(import.meta.url)));
@@ -26,10 +39,11 @@ if (existsSync(envPath)) {
   }
 }
 
-const { probe, adapterNames } = parseCatalogArgs(process.argv.slice(2));
+const { probe, adapterNames, allowShrink } = parseCatalogArgs(process.argv.slice(2));
+const MAX_SHRINK = 0.3;
 
 // Build the TS first so we can import adapter logic from dist/.
-const { fetchAll } = await import(join(repoRoot, "dist", "adapters", "index.js"));
+const { fetchAllDetailed } = await import(join(repoRoot, "dist", "adapters", "index.js"));
 
 if (adapterNames.length > 0) {
   console.log(`Fetching from selected adapter(s): ${adapterNames.join(", ")} …`);
@@ -37,8 +51,9 @@ if (adapterNames.length > 0) {
   console.log("Fetching from all adapters …");
 }
 let refreshedEntries;
+let failedAdapters;
 try {
-  refreshedEntries = await fetchAll(adapterNames);
+  ({ entries: refreshedEntries, failed: failedAdapters } = await fetchAllDetailed(adapterNames));
 } catch (error) {
   console.error(`Error: ${error.message}`);
   process.exit(1);
@@ -52,12 +67,36 @@ const merged =
     : refreshedEntries;
 // Adapters never emit search_terms (LLM enrichment is a separate maintainer
 // step) — restore the previous catalog's terms so a refresh can't wipe them.
-const entries = carryOverEnrichment(previousEntries, merged);
+const withCarried = carryOverFailedAdapters(previousEntries, merged, failedAdapters);
+if (failedAdapters.length > 0) {
+  console.error(
+    `\n⚠️  adapter(s) produced nothing: ${failedAdapters.join(", ")} — kept their previous entries ` +
+      `(${withCarried.length - merged.length} carried over).`
+  );
+}
+const enriched = carryOverEnrichment(previousEntries, withCarried);
+const starred = await fillRepoStars(enriched);
+const entries = dedupeEntries(starred);
+console.log(`Deduped mirrors/duplicates: ${starred.length} → ${entries.length}`);
 
 let finalEntries = entries;
 if (probe) {
   console.log(`\nProbing skill_files URLs (${entries.length} entries) …`);
   finalEntries = await probeEntries(entries);
+}
+
+if (
+  previousEntries &&
+  !allowShrink &&
+  finalEntries.length < previousEntries.length * (1 - MAX_SHRINK)
+) {
+  console.error(
+    `\nRefusing to write: catalog would shrink ${previousEntries.length} → ${finalEntries.length} ` +
+      `(more than ${MAX_SHRINK * 100}%). This almost always means upstream breakage, not a real change. ` +
+      `Pass --allow-shrink if the drop is deliberate.`
+  );
+  reportToActions(failedAdapters, previousEntries.length);
+  process.exit(2);
 }
 
 const previousGeneratedAtValid = typeof previous?.generated_at === "string";
@@ -86,7 +125,73 @@ if (entriesChanged) {
   );
 }
 
+reportToActions(failedAdapters, finalEntries.length);
+
 // ---------------------------------------------------------------------------
+
+// Step outputs for catalog-refresh.yml. No-op outside GitHub Actions.
+function reportToActions(failed, count) {
+  const out = process.env.GITHUB_OUTPUT;
+  if (!out) return;
+  appendFileSync(out, `failed=${failed.join(",")}\ncount=${count}\n`);
+}
+
+// Fill `stars` for entries that lack it (github-skills and skills-sh don't
+// report any) with ONE batched GraphQL query per 100 repos. Stars are a
+// repo-level signal, but paired with installs they are what exposes botted
+// leaderboard entries (1M "installs" in a 40-star repo). Best-effort: no
+// token or a failed query leaves entries untouched.
+async function fillRepoStars(entries) {
+  const token = process.env.GITHUB_TOKEN;
+  if (!token) return entries;
+  const repoOf = (e) => {
+    const key = repoPathKey(e.install?.skill_files?.[0]?.source);
+    return key ? key.split("/").slice(0, 2).join("/") : null;
+  };
+  const repos = [
+    ...new Set(entries.filter((e) => typeof e.stars !== "number").map(repoOf).filter(Boolean)),
+  ];
+  if (repos.length === 0) return entries;
+  const stars = new Map();
+  for (let i = 0; i < repos.length; i += 100) {
+    const chunk = repos.slice(i, i + 100);
+    const query =
+      "{" +
+      chunk
+        .map((r, j) => {
+          const [owner, name] = r.split("/");
+          return `r${j}:repository(owner:${JSON.stringify(owner)},name:${JSON.stringify(name)}){stargazerCount}`;
+        })
+        .join(" ") +
+      "}";
+    try {
+      const res = await fetch("https://api.github.com/graphql", {
+        method: "POST",
+        signal: AbortSignal.timeout(30_000),
+        headers: {
+          Authorization: `Bearer ${token}`,
+          "Content-Type": "application/json",
+          "User-Agent": "claude-omakase-build",
+        },
+        body: JSON.stringify({ query }),
+      });
+      // A missing repo makes GraphQL return 200 with `errors` AND partial data.
+      const data = (await res.json())?.data ?? {};
+      chunk.forEach((r, j) => {
+        const n = data[`r${j}`]?.stargazerCount;
+        if (typeof n === "number") stars.set(r, n);
+      });
+    } catch (e) {
+      console.error(`stars: batch ${i / 100} failed: ${e.message}`);
+    }
+  }
+  console.log(`Filled repo stars for ${stars.size}/${repos.length} repos`);
+  return entries.map((e) => {
+    if (typeof e.stars === "number") return e;
+    const n = stars.get(repoOf(e));
+    return typeof n === "number" ? { ...e, stars: n } : e;
+  });
+}
 
 async function probeEntries(entries) {
   // Probe EVERY skill_file, not just the first — a skill whose SKILL.md resolves

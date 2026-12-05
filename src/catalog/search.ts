@@ -13,6 +13,7 @@
 //   source_trust "official"   →   +10 tiebreaker
 //   popularity (stars)        → +log10, capped <7 (tiebreaker, never outranks
 //                                a keyword hit)
+//   popularity (installs)     → +log10, capped <7 (skills.sh, per-skill)
 
 import { buildIndex, scoreEntryAt, tokenize } from "../../hooks/retrieval.mjs";
 import type { Entry } from "../types.js";
@@ -51,6 +52,10 @@ export function search(entries: Entry[], query: string, limit = 5): SearchResult
     else if (entry.source_trust === "official") score += 10;
     if (entry.stars && entry.stars > 0) {
       score += Math.min(Math.log10(entry.stars + 1), 7);
+    }
+    // Installs are per-skill (stars are per-repo), so they get their own prior.
+    if (entry.installs && entry.installs > 0) {
+      score += Math.min(Math.log10(entry.installs + 1), 7);
     }
 
     scored.push({ entry, score, reasons: allReasons });

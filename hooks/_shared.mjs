@@ -9,7 +9,15 @@
  * No network, no telemetry, no non-builtin deps — hooks must run as bare .mjs.
  */
 
-import { readFileSync, writeFileSync, renameSync, rmSync, mkdirSync, existsSync } from "node:fs";
+import {
+  readFileSync,
+  writeFileSync,
+  renameSync,
+  rmSync,
+  mkdirSync,
+  existsSync,
+  readdirSync,
+} from "node:fs";
 import { homedir } from "node:os";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -64,6 +72,67 @@ export function declinedIds() {
   const base = process.env["XDG_DATA_HOME"] ?? join(homedir(), ".local", "share");
   const data = loadJson(join(base, "claude-omakase", "declined.json"), null);
   return new Set(Array.isArray(data?.declined) ? data.declined : []);
+}
+
+/**
+ * Lowercased names of everything in the skills dir. Symlinks count: skills
+ * installed by other tools (`npx skills add`, plugins' sync dirs) are symlinks,
+ * and a Dirent for a symlink-to-directory reports isDirectory() === false — the
+ * old check missed 37 of 58 skills on a real machine and re-offered them.
+ */
+export function installedSkillNames() {
+  const dir = process.env["CLAUDE_OMAKASE_SKILLS_DIR"] || join(homedir(), ".claude", "skills");
+  try {
+    return new Set(
+      readdirSync(dir)
+        .filter((n) => !n.startsWith("."))
+        .map((n) => n.toLowerCase())
+    );
+  } catch {
+    return new Set();
+  }
+}
+
+/** Installed under its catalog id, or under its plain name by another installer. */
+export function isInstalled(entry, names) {
+  return (
+    names.has(String(entry.id).toLowerCase()) || names.has(String(entry.name ?? "").toLowerCase())
+  );
+}
+
+// ONE budget for every unprompted nudge (suggest + repetition hooks). Each hook
+// used to pace itself, so together they still interrupted ~7 times a session.
+// An omakase chef taps your shoulder once.
+const NUDGES_PER_SESSION = envCount("OMAKASE_NUDGES_PER_SESSION", 1);
+const NUDGES_PER_DAY = envCount("OMAKASE_NUDGES_PER_DAY", 3);
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+function envCount(name, fallback) {
+  const n = Number(process.env[name]);
+  return Number.isFinite(n) && n >= 0 ? n : fallback;
+}
+
+const budgetFile = () => join(stateDir(), "nudges.json");
+
+function loadBudget(now) {
+  const s = loadJson(budgetFile(), {});
+  const log = Array.isArray(s.log) ? s.log : [];
+  // Rolling 24h, so nothing is keyed on a calendar day / timezone.
+  return { log: log.filter((n) => n && now - n.ts < DAY_MS) };
+}
+
+/** May a proactive nudge fire for this session right now? Read-only. */
+export function nudgeAllowed(sessionId, now = Date.now()) {
+  const { log } = loadBudget(now);
+  if (log.length >= NUDGES_PER_DAY) return false;
+  return log.filter((n) => n.session === sessionId).length < NUDGES_PER_SESSION;
+}
+
+/** Spend one nudge from the shared budget. */
+export function recordNudge(sessionId, kind, now = Date.now()) {
+  const state = loadBudget(now);
+  state.log.push({ session: sessionId, kind, ts: now });
+  writeStateAtomic(budgetFile(), state);
 }
 
 /** Read + JSON.parse a state file, returning `fallback` on any failure. */
