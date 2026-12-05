@@ -333,7 +333,7 @@ cd claude-omakase
 npm install
 npm run build              # compile TypeScript
 npm run build:catalog -- --probe   # fetch adapters → catalog.json, drop dead SKILL.md URLs
-npm run enrich:catalog     # (optional) add EN/KO search synonyms via an LLM endpoint
+npm run enrich:catalog     # add EN/KO search synonyms (ANTHROPIC_API_KEY, or any OpenAI-compatible endpoint); CI does this daily for new entries
 npm run typecheck          # type check without emitting
 npm test                   # run all tests
 ```

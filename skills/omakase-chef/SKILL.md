@@ -52,7 +52,9 @@ Watch silently. Tap the shoulder **once** when a trigger fires. Do not interrupt
 The user has done the same type of work by hand three or more times in this session.
 
 ```
-Call omakase.find_skill with the task description.
+Call omakase.find_skill with the task description — in English keywords, whatever
+language the user writes in (the catalog is mostly English; newer entries may
+have no translated search terms yet).
 Pick the single best match (prefer verified: true).
 Tap the shoulder — once, briefly — then call omakase.offer_skill with that id:
 

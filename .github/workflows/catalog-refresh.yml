@@ -50,6 +50,17 @@ jobs:
           # ~3s apart. 50 results/page × 6 pages × 62 seeds = 372 requests.
           OMAKASE_SKILLSMP_MAX_REQUESTS: "450"
           OMAKASE_SKILLSMP_MAX_PAGES_PER_SEED: "6"
+      # New entries get EN/KO search synonyms (search_terms) — what lets a Korean
+      # prompt reach an English skill. One cheap call per NEW skill; entries that
+      # already have terms are skipped, so the daily cost is cents. This is a
+      # maintainer build cost: it does not scale with users, who only download
+      # the result. Skipped (not failed) when the secret is absent.
+      - name: Enrich new entries with search terms
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+        if: env.ANTHROPIC_API_KEY != ''
+        continue-on-error: true
+        run: npm run enrich:catalog -- --limit 1000
       - name: Adapter smoke test
         run: npm run test:adapter -- --out adapter-smoke-report.json
         continue-on-error: true
