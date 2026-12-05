@@ -27,6 +27,8 @@ If anything here conflicts with code, the code wins — file a bug.
 | Catalog entry is **well-formed & resolvable** | Automated | 3 gates below (`scripts/test-adapter.mjs`) |
 | Catalog entry is **`verified: true`** | **Human audit only** | `handpicked/README.md` checklist; never a CI side effect |
 | Adapter-only PR **merges** | Automated *after* CI | `adapter-auto-merge.yml` — see "Auto-merge" |
+| Daily **catalog refresh PR merges** | Automated *after* CI | `catalog-refresh.yml` + `scripts/catalog-contract.test.mjs` — see "Auto-merge" |
+| **Which files** an install writes | Automated, bounded | verified: exactly the audited list. Community: the skill's whole directory (≤80 files / 10 MiB, no symlinks/submodules) — see "Directory installs" |
 | Skill is **installed** to disk | **End user, explicitly** | `install_skill` asks first; `omakase-chef` SKILL.md forbids silent installs |
 | Install **target path** | Automated reject | `src/installer/code-skills.ts` — relative-only, no `..`, no absolute |
 
@@ -86,6 +88,44 @@ Adapters are **pure metadata producers** — they never run an install command. 
 package/URL they name is only ever fetched (a) during the resolvability gate and
 (b) when an end user approves an install.
 
+### Catalog refresh PRs
+
+The daily refresh PR (`chore/catalog-refresh`, changes only `catalog.json`) also
+auto-merges after `CI / build`. What stands between an upstream source and
+`main`:
+
+- **At build** — dead `SKILL.md` URLs are pruned; a failing source keeps its
+  previous entries; a result >30% smaller than the previous catalog is refused.
+- **In CI** — [`scripts/catalog-contract.test.mjs`](../scripts/catalog-contract.test.mjs)
+  (offline): flat-slug unique ids, HTTPS sources, safe relative targets, a
+  minimum size, and **`verified` entries must equal the `handpicked/` set
+  exactly** — a refresh can never mint or drop a verified flag.
+
+This means **unverified community entries reach the catalog without a human
+reading them.** That is acceptable only because of the two things that stay
+manual: `verified: true`, and the user's approval of each install. The proactive
+hook additionally refuses to *suggest* an unverified skill unless it is widely
+installed in a credible repo.
+
+## Directory installs
+
+A federated entry knows only a skill's `SKILL.md` URL, but skills routinely
+reference scripts and docs beside it. For an **unverified** entry whose source is
+a GitHub `SKILL.md` inside a subdirectory, `install_skill` lists that directory
+at install time (one `api.github.com` git-trees call) and mirrors its regular
+files — capped at 80 files / 10 MiB, skipping symlinks and submodules, every
+target path validated like any other. If the listing fails it installs
+`SKILL.md` alone and returns a `warning` that Claude must relay.
+
+- **Scripts land on disk; Omakase executes none of them.** They run only if the
+  user later uses the skill and Claude follows its instructions — the same trust
+  decision as installing the `SKILL.md` that tells Claude to run them.
+- **Verified entries are never expanded.** The audit covers the listed files;
+  installing more would silently exceed it.
+- **Not pinned.** Community files are fetched from the branch (or `HEAD`) at
+  install time, so what installs is what upstream serves that day, not what the
+  catalog build saw. Verified entries may pin a commit SHA in their URLs.
+
 ## Rollback
 
 A bad `catalog.json` refresh is restored from the last good ref:
@@ -105,7 +145,8 @@ npm run verify:catalog-rollback
 ## Privacy / outbound network
 
 No telemetry, no accounts. The only outbound calls are (a) catalog refresh and
-(b) skill-file download during an **approved** install. New endpoints require an
+(b) during an **approved** install: the skill's directory listing
+(`api.github.com`) and its file downloads. New endpoints require an
 issue first (see [`CONTRIBUTING.md`](../CONTRIBUTING.md) ground rules).
 
 ## Reporting a vulnerability

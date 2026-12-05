@@ -29,7 +29,9 @@ Catalog + adapter workflow:
 
 ```bash
 npm run build:catalog                       # run all adapters → catalog.json
-npm run build:catalog -- --adapters handpicked,skillsmp   # subset
+npm run build:catalog -- --adapter handpicked,skillsmp    # subset
+npm run build:catalog -- --allow-shrink     # accept a >30% drop (deliberate prune only)
+node scripts/eval-suggest.mjs               # replay ~/.claude/history.jsonl through the suggest gate
 npm run test:adapter -- --fail-on-error     # resolvability gate; writes adapter-smoke-report.json
 npm run scaffold:adapter <name>             # new adapter from template
 ```
@@ -48,13 +50,21 @@ it does not fetch upstream sources live.
 
 **Build time — `scripts/build-catalog.mjs` → `catalog.json`**
 - `src/adapters/index.ts` is the registry. Each adapter (`handpicked`,
-  `skillsmp`, `github-skills`) returns
+  `skills-sh`, `skillsmp`, `github-skills`) returns
   `Entry[]`. **Order matters**: `fetchAll` dedupes by `id`, first-listed adapter
   wins on collision, later adapters only *upgrade* omitted fields (tags etc.).
   Put trusted sources first.
 - `handpicked/*.json` is a **safety overlay** (verified flags, blocklist,
   install-command overrides) — not the primary catalog. Do not hand-write
   catalog entries elsewhere; add an adapter or a `handpicked/` overlay.
+- After federation `build-catalog.mjs` fills repo `stars`, then
+  `dedupeEntries` (`scripts/catalog-merge.mjs`) collapses same-file and
+  mirror-repo duplicates. `installs` (skills.sh) is the only **per-skill**
+  popularity signal; `stars` is per-repo.
+- The build defends itself: a failed adapter keeps its previous entries
+  (`fetchAllDetailed` → `carryOverFailedAdapters`), a >30% shrink is refused,
+  and the daily workflow goes red *after* publishing what worked. The refresh
+  PR auto-merges once CI passes `scripts/catalog-contract.test.mjs`.
 - `catalog.json` is committed and shipped in the npm package.
 
 **Runtime — `src/server.ts` (stdio MCP)**
@@ -65,6 +75,9 @@ it does not fetch upstream sources live.
   keyword/tag search (`search.ts`); `render.ts`/`sanitize.ts` shape output.
 - `src/installer/code-skills.ts` writes skills to `~/.claude/skills/<id>/`.
   Install targets are validated relative paths — absolute / `..` rejected.
+  Unverified GitHub entries are expanded to the skill's **whole directory** at
+  install time (`resolveSkillFiles`, one git-trees call); verified entries
+  install exactly their audited `skill_files`.
 - **stdout is reserved strictly for the JSON-RPC stream.** `server.ts` rebinds
   `console.log/info/debug` to stderr at startup; any stray stdout write corrupts
   the protocol and the client reports "failed to connect". Never `console.log`
@@ -73,7 +86,13 @@ it does not fetch upstream sources live.
 **Behavior layer (not code)**
 - `skills/omakase-chef/SKILL.md` is the proactive logic Claude follows
   ("observe → pick one → serve → install on approval"). `hooks/*.mjs`
-  (session-start, repetition detector) nudge the chef. The MCP never
+  (session-start, repetition detector, prompt suggester) nudge the chef.
+- **Silence is the default.** The suggest hook's gate is `pickSuggestion` in
+  `hooks/retrieval.mjs` (quality floor + "prompt names the skill or contains a
+  whole synonym phrase") — deliberately stricter than `rank()`, which serves
+  explicit `find_skill` searches. Repetition + suggest share one budget
+  (`nudgeAllowed`/`recordNudge` in `hooks/_shared.mjs`: 1 per session, 3 per
+  day). Loosening either needs replay numbers from `scripts/eval-suggest.mjs`. The MCP never
   auto-installs — approval happens at the LLM layer.
 
 **Plugin packaging (the repo is also a Claude Code plugin + marketplace)**

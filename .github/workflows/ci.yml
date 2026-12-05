@@ -4,6 +4,9 @@ on:
   pull_request:
   push:
     branches: [main]
+  # catalog-refresh.yml dispatches this on its bot-authored branch (PRs opened
+  # with GITHUB_TOKEN don't fire `pull_request`).
+  workflow_dispatch:
 
 jobs:
   # Real work, run on every supported Node version. The package `engines` field

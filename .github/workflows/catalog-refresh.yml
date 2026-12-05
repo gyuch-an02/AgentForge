@@ -9,6 +9,12 @@ on:
 permissions:
   contents: write
   pull-requests: write
+  # workflow_dispatch of ci.yml on the refresh branch (see "Run CI" below).
+  actions: write
+
+concurrency:
+  group: catalog-refresh
+  cancel-in-progress: false
 
 jobs:
   refresh:
@@ -22,20 +28,26 @@ jobs:
       - run: npm run build
         # --probe drops entries whose skill_files 404 so the daily refresh does
         # not commit uninstallable community entries.
-      - run: npm run build:catalog -- --probe
+        #
+        # build-catalog defends the catalog itself: an adapter that fails keeps
+        # its previous entries, and a >30% shrink is refused (exit 2). It reports
+        # failed adapters through the `failed` step output instead of its exit
+        # code, so healthy sources still get published — the job is turned red
+        # at the very end.
+      - name: Federate catalog
+        id: build
+        run: npm run build:catalog -- --probe
         env:
           # Tokens live HERE — in CI, used only at federation (build) time. The
-          # GITHUB_TOKEN is auto-injected by Actions (no setup); it lets the
-          # github-skills adapter use code search. CLAUDE_OMAKASE_SKILLSMP_TOKEN
-          # is an optional repo secret. These knobs expand the daily CI-side
-          # skillsmp federation; end users NEVER need them because they read the
-          # committed catalog.json, no upstream fetch.
+          # GITHUB_TOKEN is auto-injected by Actions (no setup); the github-skills
+          # and skills-sh adapters and the star fill need it.
+          # CLAUDE_OMAKASE_SKILLSMP_TOKEN is an optional repo secret: without it
+          # the skillsmp adapter runs on the small anonymous quota (≤60 requests).
+          # End users NEVER need either — they read the committed catalog.json.
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           CLAUDE_OMAKASE_SKILLSMP_TOKEN: ${{ secrets.CLAUDE_OMAKASE_SKILLSMP_TOKEN }}
-          # Use most of the authenticated daily budget (500/day, 30/min). The
-          # adapter spaces requests ~3s apart, so ~450 requests ≈ 22min — well
-          # within a CI run, on a fresh daily quota (unlike a dev box that has
-          # already spent the day's requests iterating).
+          # Authenticated budget is 500/day, 30/min; the adapter spaces requests
+          # ~3s apart. 50 results/page × 6 pages × 62 seeds = 372 requests.
           OMAKASE_SKILLSMP_MAX_REQUESTS: "450"
           OMAKASE_SKILLSMP_MAX_PAGES_PER_SEED: "6"
       - name: Adapter smoke test
@@ -47,16 +59,40 @@ jobs:
           name: adapter-smoke-report
           path: adapter-smoke-report.json
       - name: Open PR if catalog.json changed
+        id: pr
         uses: peter-evans/create-pull-request@v8
         with:
           commit-message: "chore(catalog): daily federated refresh"
           branch: chore/catalog-refresh
           delete-branch: true
           title: "chore(catalog): daily federated refresh"
+          labels: catalog
           body: |
-            Automated catalog refresh from all configured adapters.
+            Automated catalog refresh — ${{ steps.build.outputs.count }} entries.
 
-            Review the diff for entries that look wrong (typo'd descriptions,
-            broken install commands, unknown publishers). Merge if happy.
+            Adapters that produced nothing this run (their previous entries were
+            kept): `${{ steps.build.outputs.failed || 'none' }}`
+
+            Auto-merges once `CI / build` passes (it runs the offline catalog
+            contract in `scripts/catalog-contract.test.mjs`). `verified` flags
+            can only come from `handpicked/` — that contract enforces it.
           add-paths: |
             catalog.json
+      # PRs opened with GITHUB_TOKEN do not trigger `pull_request` workflows, so
+      # the required `CI / build` check would never report and the PR would sit
+      # open forever (as #156 did for six months). workflow_dispatch is the one
+      # event GITHUB_TOKEN may trigger: run CI on the branch explicitly, then let
+      # GitHub merge when it goes green.
+      - name: Run CI on the refresh branch and enable auto-merge
+        if: steps.pr.outputs.pull-request-number != ''
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR: ${{ steps.pr.outputs.pull-request-number }}
+        run: |
+          gh workflow run ci.yml --ref chore/catalog-refresh
+          gh pr merge "$PR" --auto --squash
+      - name: Fail if any adapter produced nothing
+        if: steps.build.outputs.failed != ''
+        run: |
+          echo "::error::adapter(s) produced no entries: ${{ steps.build.outputs.failed }} — previous entries were carried over. Check the Federate step log (auth, rate limit, upstream API change)."
+          exit 1
