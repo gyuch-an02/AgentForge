@@ -2,8 +2,10 @@ name: Catalog refresh
 
 on:
   schedule:
-    # daily at 07:00 UTC
-    - cron: "0 7 * * *"
+    # 00:13 UTC (09:13 KST): just after skillsmp's daily quota resets at 00:00
+    # UTC, so the run gets the full 50 requests. Off the hour because GitHub
+    # delays or drops scheduled runs under the top-of-the-hour load.
+    - cron: "13 0 * * *"
   workflow_dispatch:
 
 permissions:
@@ -44,10 +46,12 @@ jobs:
           # End users NEVER need either — they read the committed catalog.json.
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           CLAUDE_OMAKASE_SKILLSMP_TOKEN: ${{ secrets.CLAUDE_OMAKASE_SKILLSMP_TOKEN }}
-          # Authenticated budget is 500/day, 30/min; the adapter spaces requests
-          # ~3s apart. 50 results/page × 6 pages × 62 seeds = 372 requests.
-          OMAKASE_SKILLSMP_MAX_REQUESTS: "450"
-          OMAKASE_SKILLSMP_MAX_PAGES_PER_SEED: "6"
+          # Authenticated quota: 50 requests/day, resetting 00:00 UTC (read from the
+          # x-ratelimit-daily-* headers, 2026-12). One page per seed, 48 requests;
+          # the adapter rotates its seed list daily to cover all seeds over days.
+          # Any local build with the same token spends the same quota.
+          OMAKASE_SKILLSMP_MAX_REQUESTS: "48"
+          OMAKASE_SKILLSMP_MAX_PAGES_PER_SEED: "1"
       # New entries get EN/KO search synonyms (search_terms) — what lets a Korean
       # prompt reach an English skill. One cheap call per NEW skill; entries that
       # already have terms are skipped, so the daily cost is cents. This is a
