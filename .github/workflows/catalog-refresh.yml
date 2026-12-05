@@ -9,8 +9,6 @@ on:
 permissions:
   contents: write
   pull-requests: write
-  # workflow_dispatch of ci.yml on the refresh branch (see "Run CI" below).
-  actions: write
 
 concurrency:
   group: catalog-refresh
@@ -73,6 +71,11 @@ jobs:
         id: pr
         uses: peter-evans/create-pull-request@v8
         with:
+          # A PR opened with GITHUB_TOKEN gets no `pull_request` CI (or CI that
+          # waits for manual approval), so the required check never reports.
+          # CATALOG_PR_TOKEN is a fine-grained PAT (this repo only, Contents +
+          # Pull requests: write); its PRs get CI like any human PR.
+          token: ${{ secrets.CATALOG_PR_TOKEN || secrets.GITHUB_TOKEN }}
           commit-message: "chore(catalog): daily federated refresh"
           branch: chore/catalog-refresh
           delete-branch: true
@@ -89,21 +92,21 @@ jobs:
             can only come from `handpicked/` — that contract enforces it.
           add-paths: |
             catalog.json
-      # PRs opened with GITHUB_TOKEN do not trigger `pull_request` workflows, so
-      # the required `CI / build` check would never report and the PR would sit
-      # open forever (as #156 did for six months). workflow_dispatch is the one
-      # event GITHUB_TOKEN may trigger: run CI on the branch explicitly, then let
-      # GitHub merge when it goes green.
-      - name: Run CI on the refresh branch and enable auto-merge
+      - name: Enable auto-merge
         # Only when the branch actually exists with changes: on an empty diff the
         # action reports "closed"/"none" and deletes the branch.
         if: steps.pr.outputs.pull-request-operation == 'created' || steps.pr.outputs.pull-request-operation == 'updated'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           PR: ${{ steps.pr.outputs.pull-request-number }}
+          HAS_PAT: ${{ secrets.CATALOG_PR_TOKEN != '' }}
         run: |
-          gh workflow run ci.yml --ref chore/catalog-refresh
           gh pr merge "$PR" --auto --squash
+          # Without the PAT the PR's own CI run waits for approval (Actions tab →
+          # "Approve and run"); a dispatched CI run does NOT satisfy the required check.
+          if [ "$HAS_PAT" != "true" ]; then
+            echo "::warning::CATALOG_PR_TOKEN is not set — approve the PR's CI run by hand, or auto-merge will wait."
+          fi
       - name: Fail if any adapter produced nothing
         if: steps.build.outputs.failed != ''
         run: |

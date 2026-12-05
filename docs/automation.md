@@ -38,16 +38,19 @@ Verification:
    `ANTHROPIC_API_KEY` secret is absent; failures do not block the refresh —
    unenriched entries are retried the next day.
 3. `create-pull-request` opens/updates `chore/catalog-refresh` (label `catalog`).
-4. The workflow dispatches `ci.yml` on that branch — PRs opened with
-   `GITHUB_TOKEN` do not fire `pull_request` workflows, so without this the
-   required check never reports — and enables squash auto-merge. CI includes the
-   offline catalog contract (`scripts/catalog-contract.test.mjs`).
+4. Squash auto-merge is enabled. The PR is opened with `CATALOG_PR_TOKEN` (a
+   fine-grained PAT: this repo only, Contents + Pull requests write), so its
+   `pull_request` CI runs like any human PR — including the offline catalog
+   contract (`scripts/catalog-contract.test.mjs`). Without the PAT the PR is
+   opened by `GITHUB_TOKEN`, its CI waits for approval in the Actions tab, and
+   a dispatched CI run does **not** satisfy the required check (learned on #172).
 5. **Last**, the job fails if any adapter produced nothing. A red run with a
    merged PR means "published what worked, one source needs attention" — read the
    *Federate catalog* step log.
 
 Secrets: `CLAUDE_OMAKASE_SKILLSMP_TOKEN` (optional; without it skillsmp runs on
-the anonymous quota, ≤60 requests/run) and `ANTHROPIC_API_KEY` (optional; without
+the anonymous quota, ≤60 requests/run) `CATALOG_PR_TOKEN` (needed for unattended merges; it expires — rotate it before
+then), and `ANTHROPIC_API_KEY` (optional; without
 it new entries get no search synonyms). `GITHUB_TOKEN` is automatic.
 
 When a run is red:
