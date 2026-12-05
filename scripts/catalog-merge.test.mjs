@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import {
   mergeSelectedAdapters,
   carryOverEnrichment,
-  carryOverFailedAdapters,
+  retainPrevious,
   dedupeEntries,
   repoPathKey,
 } from "./catalog-merge.mjs";
@@ -19,14 +19,49 @@ const skill = (id, repoPath, extra = {}) => ({
   ...extra,
 });
 
-test("carryOverFailedAdapters: a failed adapter keeps its previous entries, healthy ones are replaced", () => {
-  const previous = [entry("old-smp", "skillsmp"), entry("old-gh", "github-skills"), entry("hp", "handpicked")];
-  const fresh = [entry("hp", "handpicked"), entry("new-gh", "github-skills")];
+const DAY = 24 * 60 * 60 * 1000;
+const seen = (id, adapter, daysAgo, now) => ({
+  ...entry(id, adapter),
+  source: { adapter, fetched_at: new Date(now - daysAgo * DAY).toISOString() },
+});
+
+test("retainPrevious: entries a healthy run did not return are kept until they age out", () => {
+  const now = Date.parse("2026-12-05T00:00:00Z");
+  const previous = [
+    seen("smp-recent", "skillsmp", 10, now),
+    seen("smp-ancient", "skillsmp", 400, now),
+    seen("smp-refetched", "skillsmp", 10, now),
+    seen("hp-removed", "handpicked", 1, now),
+  ];
+  const fresh = [entry("smp-refetched", "skillsmp"), entry("smp-new", "skillsmp")];
   assert.deepEqual(
-    carryOverFailedAdapters(previous, fresh, ["skillsmp"]).map((e) => e.id),
-    ["hp", "new-gh", "old-smp"]
+    retainPrevious(previous, fresh, { maxAgeMs: 365 * DAY, now }).map((e) => e.id),
+    ["smp-new", "smp-recent", "smp-refetched"]
   );
-  assert.equal(carryOverFailedAdapters(previous, fresh, []), fresh);
+});
+
+test("retainPrevious: a rolling-sample adapter is only carried over when it failed", () => {
+  const now = Date.now();
+  const previous = [seen("gh-old", "github-skills", 1, now)];
+  const opts = { rolling: ["github-skills"], maxAgeMs: 365 * DAY, now };
+  assert.deepEqual(retainPrevious(previous, [entry("gh-new", "github-skills")], opts).map((e) => e.id), ["gh-new"]);
+  assert.deepEqual(
+    retainPrevious(previous, [], { ...opts, failed: ["github-skills"] }).map((e) => e.id),
+    ["gh-old"]
+  );
+});
+
+test("dedupeEntries: the surviving copy keeps an id that was already published", () => {
+  const out = dedupeEntries(
+    [
+      skill("old-published-id", "o/r/main/tdd/SKILL.md", { stars: 5 }),
+      skill("o-r-tdd", "o/r/HEAD/tdd/SKILL.md", { installs: 900 }),
+    ],
+    new Set(["old-published-id"])
+  );
+  assert.equal(out.length, 1);
+  assert.equal(out[0].id, "old-published-id");
+  assert.equal(out[0].installs, 900, "…but carries the winner's data");
 });
 
 test("repoPathKey: ignores the branch so HEAD and main are the same file", () => {

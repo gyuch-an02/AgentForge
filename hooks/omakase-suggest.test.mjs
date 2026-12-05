@@ -116,8 +116,9 @@ test("quality floor: unverified needs installs AND a credible repo", () => {
   for (const e of [nobody, botted, unknown]) {
     assert.equal(fires(run(prompt, { home: freshHome(), cache: makeCache([e]) })), false);
   }
+  // An upstream "official" badge is their claim, not our audit — no shortcut.
   const official = { ...botted, source_trust: "official" };
-  assert.equal(fires(run(prompt, { home: freshHome(), cache: makeCache([official]) })), true);
+  assert.equal(fires(run(prompt, { home: freshHome(), cache: makeCache([official]) })), false);
 });
 
 test("at most one nudge per session, even for a different skill", () => {
@@ -175,6 +176,20 @@ test("an installed skill is never suggested — by id, by symlink, or by plain n
   mkdirSync(join(byName, ".claude", "skills", "pdf-forms"), { recursive: true });
   assert.equal(
     fires(run("fill out these pdf forms for me", { home: byName, cache: makeCache([POPULAR]) })),
+    false
+  );
+});
+
+test("a skill that ships inside an installed plugin counts as installed", () => {
+  const home = freshHome();
+  const installPath = join(home, ".claude", "plugins", "cache", "m", "p", "1.0.0");
+  mkdirSync(join(installPath, "skills", "pdf-forms"), { recursive: true });
+  writeFileSync(
+    join(home, ".claude", "plugins", "installed_plugins.json"),
+    JSON.stringify({ version: 2, plugins: { "p@m": [{ installPath }] } })
+  );
+  assert.equal(
+    fires(run("fill out these pdf forms for me", { home, cache: makeCache([POPULAR]) })),
     false
   );
 });

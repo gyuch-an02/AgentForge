@@ -185,8 +185,10 @@ export function rank(entries, query, { limit = Infinity } = {}) {
 // synonym list — scores 22. So an unprompted suggestion must also clear:
 //
 //   quality    the skill is human-verified, or people demonstrably install it
-//              (skills.sh installs) AND the repo is real (official, or stars —
-//              installs alone are botted: 1M "installs" in 40-star repos exist);
+//              (skills.sh installs) AND the repo is real (stars — installs alone
+//              are botted: 1M "installs" in 40-star repos exist). An upstream's
+//              "official" badge is NOT a shortcut: it is their claim, not our
+//              audit (docs/adr/0003);
 //   relevance  at least two distinct content words match (function words like
 //              "we", "than", "using" don't count), AND either
 //                - the prompt names the skill: every name word; or most of them
@@ -223,8 +225,7 @@ function normalizeWords(s) {
 /** Worth interrupting for? Verified, or popular-per-skill in a credible repo. */
 export function isProactiveQuality(entry, opts = PROACTIVE_DEFAULTS) {
   if (entry.verified) return true;
-  if ((entry.installs ?? 0) < opts.minInstalls) return false;
-  return entry.source_trust === "official" || (entry.stars ?? 0) >= opts.minStars;
+  return (entry.installs ?? 0) >= opts.minInstalls && (entry.stars ?? 0) >= opts.minStars;
 }
 
 /**

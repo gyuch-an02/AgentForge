@@ -28,8 +28,11 @@ Verification:
 `.github/workflows/catalog-refresh.yml` runs at 07:00 UTC:
 
 1. `build:catalog --probe` federates every adapter, prunes dead URLs, fills repo
-   stars, and dedupes. An adapter that fails or returns nothing keeps its
-   previous entries; a result >30% smaller than the committed catalog is refused.
+   stars, and dedupes. Previous entries a run did not return are kept (a run
+   samples its sources) until their URL dies or they go unseen for 365 days —
+   so an adapter that fails or returns nothing loses nothing. `github-skills`
+   is the exception: it is a rolling sample, retained only when it failed. A
+   result >30% smaller than the committed catalog is refused.
 2. `create-pull-request` opens/updates `chore/catalog-refresh` (label `catalog`).
 3. The workflow dispatches `ci.yml` on that branch — PRs opened with
    `GITHUB_TOKEN` do not fire `pull_request` workflows, so without this the

@@ -75,22 +75,42 @@ export function declinedIds() {
 }
 
 /**
- * Lowercased names of everything in the skills dir. Symlinks count: skills
+ * Lowercased names of every skill on this machine: the skills dir plus skills
+ * bundled in installed plugins. Symlinks count: skills
  * installed by other tools (`npx skills add`, plugins' sync dirs) are symlinks,
  * and a Dirent for a symlink-to-directory reports isDirectory() === false — the
  * old check missed 37 of 58 skills on a real machine and re-offered them.
  */
 export function installedSkillNames() {
-  const dir = process.env["CLAUDE_OMAKASE_SKILLS_DIR"] || join(homedir(), ".claude", "skills");
-  try {
-    return new Set(
-      readdirSync(dir)
-        .filter((n) => !n.startsWith("."))
-        .map((n) => n.toLowerCase())
-    );
-  } catch {
-    return new Set();
+  const names = new Set();
+  const addDir = (dir) => {
+    try {
+      for (const n of readdirSync(dir)) if (!n.startsWith(".")) names.add(n.toLowerCase());
+    } catch {
+      /* missing dir → nothing installed there */
+    }
+  };
+  addDir(process.env["CLAUDE_OMAKASE_SKILLS_DIR"] || join(homedir(), ".claude", "skills"));
+  // Skills that ship inside Claude Code plugins never touch ~/.claude/skills.
+  // Without this the hook announced "NOT installed" for skills the user was
+  // invoking by slash command (/impeccable, /frontend-design).
+  const plugins = loadJson(join(homedir(), ".claude", "plugins", "installed_plugins.json"), null);
+  for (const installs of Object.values(plugins?.plugins ?? {})) {
+    for (const p of Array.isArray(installs) ? installs : []) {
+      if (typeof p?.installPath !== "string") continue;
+      addDir(join(p.installPath, "skills")); // the plugin default layout
+      // Some plugins keep skills at their root; only dirs with a SKILL.md count
+      // (otherwise "docs" or "scripts" would read as installed skills).
+      try {
+        for (const n of readdirSync(p.installPath)) {
+          if (existsSync(join(p.installPath, n, "SKILL.md"))) names.add(n.toLowerCase());
+        }
+      } catch {
+        /* unreadable plugin dir */
+      }
+    }
   }
+  return names;
 }
 
 /** Installed under its catalog id, or under its plain name by another installer. */

@@ -94,8 +94,9 @@ The daily refresh PR (`chore/catalog-refresh`, changes only `catalog.json`) also
 auto-merges after `CI / build`. What stands between an upstream source and
 `main`:
 
-- **At build** — dead `SKILL.md` URLs are pruned; a failing source keeps its
-  previous entries; a result >30% smaller than the previous catalog is refused.
+- **At build** — dead `SKILL.md` URLs are pruned; entries a run did not return
+  are kept rather than dropped (so a failing source cannot empty the catalog); a
+  result >30% smaller than the previous catalog is refused.
 - **In CI** — [`scripts/catalog-contract.test.mjs`](../scripts/catalog-contract.test.mjs)
   (offline): flat-slug unique ids, HTTPS sources, safe relative targets, a
   minimum size, and **`verified` entries must equal the `handpicked/` set

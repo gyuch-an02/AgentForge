@@ -6,6 +6,9 @@
 //   node scripts/eval-suggest.mjs                       # ~/.claude/history.jsonl
 //   node scripts/eval-suggest.mjs --history path.jsonl --catalog catalog.json
 //   node scripts/eval-suggest.mjs --no-budget           # raw gate, ignore 1/session + 3/day
+//   node scripts/eval-suggest.mjs --ignore-installed    # as if no skills were installed
+//
+// The output quotes your own prompts — don't paste it into issues or PRs.
 //
 // Input: JSONL with { display, sessionId, timestamp } per prompt (Claude Code's
 // history format). Nothing leaves the machine; nothing is written.
@@ -15,6 +18,7 @@ import { homedir } from "node:os";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { pickSuggestion } from "../hooks/retrieval.mjs";
+import { installedSkillNames, isInstalled } from "../hooks/_shared.mjs";
 
 const args = process.argv.slice(2);
 const opt = (name, fallback) => {
@@ -25,6 +29,8 @@ const repoRoot = dirname(dirname(fileURLToPath(import.meta.url)));
 const historyPath = opt("--history", join(homedir(), ".claude", "history.jsonl"));
 const catalogPath = opt("--catalog", join(repoRoot, "catalog.json"));
 const budget = !args.includes("--no-budget");
+// Like the hook, never count a skill this machine already has.
+const installed = args.includes("--ignore-installed") ? new Set() : installedSkillNames();
 
 const entries = JSON.parse(readFileSync(catalogPath, "utf8")).entries;
 const prompts = readFileSync(historyPath, "utf8")
@@ -52,7 +58,7 @@ for (const p of prompts) {
   sessions.add(session);
   if (budget && (nudged.has(session) || log.filter((t) => ts - t < DAY).length >= 3)) continue;
   const hit = pickSuggestion(entries, p.display, {
-    skip: (e) => budget && ts - (seen.get(e.id) ?? -Infinity) < 30 * DAY,
+    skip: (e) => isInstalled(e, installed) || (budget && ts - (seen.get(e.id) ?? -Infinity) < 30 * DAY),
   });
   if (!hit) continue;
   fired.push({ prompt: p.display.replace(/\s+/g, " ").slice(0, 90), skill: hit.entry.name, why: hit.reasons.slice(0, 3) });

@@ -84,7 +84,9 @@ jobs:
       # event GITHUB_TOKEN may trigger: run CI on the branch explicitly, then let
       # GitHub merge when it goes green.
       - name: Run CI on the refresh branch and enable auto-merge
-        if: steps.pr.outputs.pull-request-number != ''
+        # Only when the branch actually exists with changes: on an empty diff the
+        # action reports "closed"/"none" and deletes the branch.
+        if: steps.pr.outputs.pull-request-operation == 'created' || steps.pr.outputs.pull-request-operation == 'updated'
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           PR: ${{ steps.pr.outputs.pull-request-number }}

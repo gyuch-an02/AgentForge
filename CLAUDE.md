@@ -61,8 +61,11 @@ it does not fetch upstream sources live.
   `dedupeEntries` (`scripts/catalog-merge.mjs`) collapses same-file and
   mirror-repo duplicates. `installs` (skills.sh) is the only **per-skill**
   popularity signal; `stars` is per-repo.
-- The build defends itself: a failed adapter keeps its previous entries
-  (`fetchAllDetailed` → `carryOverFailedAdapters`), a >30% shrink is refused,
+- The build defends itself: a run is a *sample*, so previous entries it did
+  not return are kept until dead or unseen for a year (`retainPrevious`;
+  `github-skills` is a rolling sample and only kept when it failed —
+  `fetchAllDetailed` reports failures), a deduped entry keeps an
+  already-published id, a >30% shrink is refused,
   and the daily workflow goes red *after* publishing what worked. The refresh
   PR auto-merges once CI passes `scripts/catalog-contract.test.mjs`.
 - `catalog.json` is committed and shipped in the npm package.

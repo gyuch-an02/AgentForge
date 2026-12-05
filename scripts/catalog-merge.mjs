@@ -16,20 +16,41 @@ export function mergeSelectedAdapters(previousEntries, refreshedEntries, selecte
 }
 
 /**
- * Re-attach the previous entries of adapters that produced nothing this run
- * (threw, rate-limited, API changed). Without this a single bad upstream day
- * rewrites the catalog down to whatever the healthy adapters returned — the
- * daily refresh once proposed 3,660 → 8 entries this way. Fresh entries win on
- * id collisions.
+ * Keep previous entries that this run did not return.
+ *
+ * A federation run is a SAMPLE of each upstream (bounded pages, quotas, rate
+ * limits), not a census — two healthy runs return different sets. Replacing the
+ * catalog with "whatever came back today" churned ~95% of entries between
+ * builds, discarding their LLM search_terms and breaking installed ids. It is
+ * also what let one bad upstream day propose 3,660 → 8 entries.
+ *
+ * So an entry stays until there is a reason to drop it:
+ *   - its URL dies (the --probe pass prunes it), or
+ *   - it has not been re-seen for `maxAgeMs` (source.fetched_at), or
+ *   - it is from `handpicked` (the overlay is authoritative: removed means removed), or
+ *   - its adapter is a rolling sample (`rolling`: e.g. GitHub code search returns
+ *     an arbitrary slice of millions of files — retaining those would grow the
+ *     catalog without bound). A rolling adapter's entries ARE kept when the
+ *     adapter failed this run, so a 429 doesn't delete its whole contribution.
+ * Fresh entries win on id collisions.
  */
-export function carryOverFailedAdapters(previousEntries, entries, failedAdapters) {
-  if (!Array.isArray(previousEntries) || !failedAdapters || failedAdapters.length === 0) {
-    return entries;
-  }
-  const failed = new Set(failedAdapters);
+export function retainPrevious(
+  previousEntries,
+  entries,
+  { failed = [], rolling = [], maxAgeMs = Infinity, now = Date.now() } = {}
+) {
+  if (!Array.isArray(previousEntries) || previousEntries.length === 0) return entries;
+  const failedSet = new Set(failed);
+  const rollingSet = new Set(rolling);
   const byId = new Map(entries.map((e) => [e.id, e]));
   for (const e of previousEntries) {
-    if (failed.has(e.source?.adapter) && !byId.has(e.id)) byId.set(e.id, e);
+    if (byId.has(e.id)) continue;
+    const adapter = e.source?.adapter;
+    if (adapter === "handpicked") continue;
+    if (rollingSet.has(adapter) && !failedSet.has(adapter)) continue;
+    const seen = Date.parse(e.source?.fetched_at ?? "");
+    if (Number.isFinite(seen) && now - seen > maxAgeMs) continue;
+    byId.set(e.id, e);
   }
   return [...byId.values()].sort((a, b) => a.id.localeCompare(b.id));
 }
@@ -51,8 +72,14 @@ function better(a, b) {
   return a.id.localeCompare(b.id) <= 0 ? a : b;
 }
 
-function absorb(winner, loser) {
+function absorb(winner, loser, previousIds) {
   const out = { ...winner };
+  // Receipts and the "never recommend" list are keyed by id. When the copy we
+  // keep is new but the copy it replaces is one users may already have, keep
+  // serving it under the id they know. (Verified ids are never rewritten.)
+  if (!winner.verified && previousIds?.has(loser.id) && !previousIds.has(winner.id)) {
+    out.id = loser.id;
+  }
   const union = (x, y) => [...new Set([...(x ?? []), ...(y ?? [])])];
   out.tags = union(winner.tags, loser.tags);
   const terms = union(winner.search_terms, loser.search_terms);
@@ -71,9 +98,11 @@ function absorb(winner, loser) {
  *   2. same content — identical name + description in a different repo, i.e. a
  *      mirror/registry repo re-hosting someone else's skill. These were 59% of
  *      the catalog and are why one prompt could match 40 copies of "data-analysis".
- * The surviving copy absorbs the loser's tags / search_terms / popularity.
+ * The surviving copy absorbs the loser's tags / search_terms / popularity, and
+ * — given `previousIds` (ids in the last published catalog) — its id, when only
+ * the loser's id was already published.
  */
-export function dedupeEntries(entries) {
+export function dedupeEntries(entries, previousIds) {
   const pass = (list, keyOf) => {
     const byKey = new Map();
     const out = [];
@@ -89,7 +118,7 @@ export function dedupeEntries(entries) {
         continue;
       }
       const win = better(prev, e);
-      byKey.set(key, absorb(win, win === prev ? e : prev));
+      byKey.set(key, absorb(win, win === prev ? e : prev, previousIds));
     }
     return [...out, ...byKey.values()];
   };

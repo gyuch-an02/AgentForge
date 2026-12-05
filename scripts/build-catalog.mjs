@@ -8,7 +8,9 @@
 //   node scripts/build-catalog.mjs --allow-shrink   # accept a >30% drop (deliberate prune)
 //
 // Self-defence (the catalog once froze for six months behind a green workflow):
-//   - an adapter that fails or returns nothing keeps its PREVIOUS entries;
+//   - previous entries a run did not return are KEPT (a run is a sample, not a
+//     census) until their URL dies or they go unseen for a year — so an adapter
+//     that fails or returns nothing loses nothing;
 //   - the names of failed adapters go to $GITHUB_OUTPUT (`failed`) so the
 //     workflow can turn red AFTER still publishing what the healthy ones found;
 //   - a result more than 30% smaller than the previous catalog is refused.
@@ -21,7 +23,7 @@ import { parseCatalogArgs } from "./catalog-options.mjs";
 import {
   mergeSelectedAdapters,
   carryOverEnrichment,
-  carryOverFailedAdapters,
+  retainPrevious,
   dedupeEntries,
   repoPathKey,
 } from "./catalog-merge.mjs";
@@ -41,6 +43,11 @@ if (existsSync(envPath)) {
 
 const { probe, adapterNames, allowShrink } = parseCatalogArgs(process.argv.slice(2));
 const MAX_SHRINK = 0.3;
+// See retainPrevious(): a run is a sample, so unseen entries stay for a year.
+const RETAIN_MS = 365 * 24 * 60 * 60 * 1000;
+// Adapters whose result is an arbitrary slice of a huge space; their unseen
+// entries are NOT retained (the catalog would grow without bound).
+const ROLLING_SAMPLE_ADAPTERS = ["github-skills"];
 
 // Build the TS first so we can import adapter logic from dist/.
 const { fetchAllDetailed } = await import(join(repoRoot, "dist", "adapters", "index.js"));
@@ -67,16 +74,22 @@ const merged =
     : refreshedEntries;
 // Adapters never emit search_terms (LLM enrichment is a separate maintainer
 // step) — restore the previous catalog's terms so a refresh can't wipe them.
-const withCarried = carryOverFailedAdapters(previousEntries, merged, failedAdapters);
+const withCarried = retainPrevious(previousEntries, merged, {
+  failed: failedAdapters,
+  rolling: ROLLING_SAMPLE_ADAPTERS,
+  maxAgeMs: RETAIN_MS,
+});
+console.log(
+  `Fetched ${merged.length} entries; retained ${withCarried.length - merged.length} previous entries not returned this run.`
+);
 if (failedAdapters.length > 0) {
   console.error(
-    `\n⚠️  adapter(s) produced nothing: ${failedAdapters.join(", ")} — kept their previous entries ` +
-      `(${withCarried.length - merged.length} carried over).`
+    `\n⚠️  adapter(s) produced nothing: ${failedAdapters.join(", ")} — their previous entries were kept.`
   );
 }
 const enriched = carryOverEnrichment(previousEntries, withCarried);
 const starred = await fillRepoStars(enriched);
-const entries = dedupeEntries(starred);
+const entries = dedupeEntries(starred, new Set((previousEntries ?? []).map((e) => e.id)));
 console.log(`Deduped mirrors/duplicates: ${starred.length} → ${entries.length}`);
 
 let finalEntries = entries;

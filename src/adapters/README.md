@@ -40,9 +40,12 @@ NOT do these themselves:
 - **Dedupe** — the same repo path from two adapters, and mirror repos with an
   identical name + description, collapse into one entry (verified > installs >
   stars > shorter id). Emit every skill you find; don't pre-filter mirrors.
-- **Carry-over** — if your adapter throws or returns `[]`, its previous entries
-  are kept and the daily job turns red. Throw on real failure; never return a
-  partial list you know is broken.
+- **Retention** — entries your adapter returned on an earlier run but not this
+  one are kept (until dead or unseen for a year), so you don't need to be
+  exhaustive or stable run to run. If your adapter throws or returns `[]`, the
+  daily job turns red. Throw on real failure; never return a list you know is
+  broken. (An adapter that samples an unbounded space belongs in
+  `ROLLING_SAMPLE_ADAPTERS` in `scripts/build-catalog.mjs`.)
 
 ## Build pipeline
 
