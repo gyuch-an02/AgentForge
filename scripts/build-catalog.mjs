@@ -206,6 +206,11 @@ async function fillRepoStars(entries) {
   });
 }
 
+// Only a definitive "not there" prunes an entry.
+function isGone(status) {
+  return status === 404 || status === 410;
+}
+
 async function probeEntries(entries) {
   // Probe EVERY skill_file, not just the first — a skill whose SKILL.md resolves
   // but whose later assets 404 is still broken at install time. Flatten to one
@@ -224,6 +229,7 @@ async function probeEntries(entries) {
   const CONCURRENCY = 20;
   let ok = 0;
   let dead = 0;
+  let unknown = 0;
   const deadList = [];
 
   for (let i = 0; i < targets.length; i += CONCURRENCY) {
@@ -238,13 +244,17 @@ async function probeEntries(entries) {
           });
           if (res.ok) {
             ok++;
-          } else {
+          } else if (isGone(res.status)) {
             dead++;
             deadList.push({ id, url, target, status: res.status });
+          } else {
+            // 429 / 5xx say nothing about the file: raw.githubusercontent.com
+            // rate-limits bursts (one run pruned 58 live microsoft/vscode skills
+            // on 429). Keep the entry; a real removal shows up as 404 later.
+            unknown++;
           }
         } catch {
-          dead++;
-          deadList.push({ id, url, target, status: "unreachable" });
+          unknown++;
         }
       })
     );
@@ -253,7 +263,8 @@ async function probeEntries(entries) {
   const deadEntries = new Set(deadList.map((d) => d.id));
   console.log(`\nHealth report:`);
   console.log(`  ✅ reachable files: ${ok}`);
-  console.log(`  ❌ dead/unreachable files: ${dead}`);
+  console.log(`  ❌ dead files (404/410): ${dead}`);
+  console.log(`  ❔ not checked (rate limit, 5xx, network) — kept: ${unknown}`);
   if (deadEntries.size > 0) {
     console.log(`  ⚠️  ${deadEntries.size} entr${deadEntries.size === 1 ? "y has" : "ies have"} at least one dead file`);
     console.log(`\nDead files (first 20):`);
