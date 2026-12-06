@@ -9,6 +9,8 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## [Unreleased]
 
+## [0.8.0] — 2026-12-07
+
 Driven by measuring real usage: on the maintainer's machine the suggest hook had nudged in **199 of 200 sessions (1,442 nudges) with zero resulting installs**, and the catalog had been frozen since 2026-06-10 behind a green daily workflow.
 
 ### Fixed
