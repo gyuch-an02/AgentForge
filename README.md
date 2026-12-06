@@ -64,6 +64,20 @@ First time? Claude greets you with a **starter pack** of universally useful skil
 
 ## Install
 
+### Paste this into Claude Code
+
+```text
+Install the claude-omakase plugin. Run exactly these two commands, nothing else:
+  claude plugin marketplace add gyuch-an02/claude-omakase
+  claude plugin install claude-omakase@omakase
+Show me each command before you run it. If the `claude` CLI isn't available,
+tell me to type /plugin marketplace add gyuch-an02/claude-omakase and then
+/plugin install claude-omakase@omakase myself. When done, tell me it activates
+in my next session.
+```
+
+It runs the same two commands as the section below — read it before you paste it, as with any prompt that runs commands.
+
 ### As a Claude Code plugin (recommended)
 
 One command installs everything — the MCP server, the omakase-chef skill, and all three proactive hooks, auto-registered:
