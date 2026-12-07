@@ -40,8 +40,8 @@ test("statusIcon: an available update (version drift) → 🔄, taking priority 
   );
 });
 
-test("statusIcon: present SKILL.md but no receipt → warning (incomplete install)", () => {
-  assert.equal(statusIcon(health({ receipt_exists: false })), "⚠️ ");
+test("statusIcon: present SKILL.md but no receipt → the user's own skill, not a warning", () => {
+  assert.equal(statusIcon(health({ receipt_exists: false })), "👤");
 });
 
 test("statusIcon: empty SKILL.md → warning even with receipt and catalog match", () => {

@@ -12,6 +12,13 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 ### Fixed
 - **Safety linter gaps.** A single NUL byte made a script "binary" and skipped linting entirely; `rm -rf ~` / `"$HOME"` / `--no-preserve-root`, `curl … | sudo bash`, `| python3`/`node`, `bash <(curl …)` and `sh -c "$(curl …)"` were not caught; and one defensive word ("prevent", "never") in SKILL.md prose dropped even critical findings like a `/dev/tcp` reverse shell. All files are now linted (NULs stripped), the patterns are widened, and defensive prose only downgrades a finding to a warning.
 - **`npm test` skipped top-level test files.** The unquoted `src/**/*.test.ts` glob only matched one directory deep, so `src/safety.test.ts` and `src/prerequisites.test.ts` never ran in CI. Running them exposed a real bug: the `## Prerequisites` section parser stopped at the heading line, so requirements listed there were never detected. Both fixed.
+- **Search priors no longer outvote relevance.** `find_skill`/`recommend_skills` added +25 for verified and up to +14 for popularity, more than a typical relevance gap: 7 of 11 "write …" queries returned `write-a-skill` (matched on "write" alone), and popular-but-wrong skills beat better matches. Priors are now +10 verified / +4 official / ≤+7 popularity; top-1 on ~40 hand-judged queries went 28 → 32.
+- **`uninstall_skill` no longer deletes skills Omakase did not install.** A skill with no install receipt (hand-written, copied, or from another installer) is refused unless `force: true` is passed after the user confirms; there is no backup. The TUI's Remove list only shows Omakase installs.
+- **`doctor_skills` stops calling the user's own skills broken.** Skills without a receipt are reported as `unmanaged` (counted separately, not as issues), and a directory with neither `SKILL.md` nor a receipt (e.g. Claude's `synced` container) is skipped. `broken` now means a missing/empty `SKILL.md`.
+- **`update_skill` no longer overwrites the user's own skill or silently installs a new one.** It now requires an Omakase receipt and refreshes it after updating.
+- **`propose_new_skill` never overwrites an existing skill**: it refuses a slug that already has a `SKILL.md`.
+- **`uninstall_skill` refuses `omakase-chef`** (remove the plugin/package instead).
+- **MCP tool schemas keep descriptions on optional fields.** `install_skill.force` ("only after explicit user approval") and every other optional field lost its description in `tools/list`, so the model never saw those instructions.
 
 ## [0.9.0] — 2026-12-07
 

@@ -224,7 +224,8 @@ async function main(): Promise<void> {
       const res = await doctor.handle();
       const text =
         "Review the Claude Omakase skill health report below. " +
-        "Separately summarize: (1) any `broken` skills (missing/empty SKILL.md or receipt) and how to reinstall them, " +
+        "Separately summarize: (1) any `broken` skills (missing/empty SKILL.md) and how to reinstall them, " +
+        "and skip `unmanaged` skills (the user's own, not installed by Omakase) unless asked, " +
         "and (2) any `needs_setup` skills with their exact `setup_hints` commands. " +
         "If all skills are healthy, confirm concisely in one sentence.\n\n" +
         "```json\n" +
@@ -311,8 +312,14 @@ export function zodToJsonSchema(schema: z.ZodTypeAny): Record<string, unknown> {
     }
     return out;
   }
-  if (schema instanceof z.ZodOptional) return zodToJsonSchema(schema.unwrap());
-  if (schema instanceof z.ZodDefault) return zodToJsonSchema(schema.removeDefault());
+  // Keep the wrapper's .describe(): optional fields like install_skill.force
+  // carry the "only after explicit user approval" instruction the model must see.
+  if (schema instanceof z.ZodOptional || schema instanceof z.ZodDefault) {
+    const inner = schema instanceof z.ZodOptional ? schema.unwrap() : schema.removeDefault();
+    const out = zodToJsonSchema(inner);
+    if (schema.description && out["description"] === undefined) out["description"] = schema.description;
+    return out;
+  }
   return {};
 }
 
