@@ -26,13 +26,17 @@ function withEnv(t: Parameters<typeof test>[1], keys: string[]): void {
 }
 
 test("claudeCodeSkillsDir respects CLAUDE_OMAKASE_SKILLS_DIR and defaults to .claude/skills", (t) => {
-  withEnv(t, ["CLAUDE_OMAKASE_SKILLS_DIR"]);
+  withEnv(t, ["CLAUDE_OMAKASE_SKILLS_DIR", "CLAUDE_CONFIG_DIR"]);
 
   delete process.env["CLAUDE_OMAKASE_SKILLS_DIR"];
+  delete process.env["CLAUDE_CONFIG_DIR"];
   assert.equal(
     claudeCodeSkillsDir().endsWith(join(".claude", "skills")),
     true
   );
+
+  process.env["CLAUDE_CONFIG_DIR"] = "/tmp/claude-profile";
+  assert.equal(claudeCodeSkillsDir(), join("/tmp/claude-profile", "skills"));
 
   process.env["CLAUDE_OMAKASE_SKILLS_DIR"] = "/tmp/custom-skills";
   assert.equal(claudeCodeSkillsDir(), "/tmp/custom-skills");
