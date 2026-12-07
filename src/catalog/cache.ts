@@ -2,9 +2,9 @@
 //   1. A cached copy under ~/.cache/claude-omakase/catalog.json newer than the
 //      TTL → use it (so a remote is fetched at most once per TTL, not per call).
 //   2. Else if CLAUDE_OMAKASE_CATALOG_URL is set → fetch it and cache it. The
-//      shipped server defaults this to DEFAULT_CATALOG_URL (the catalog.json
-//      committed on main), which is how the daily refresh reaches users without
-//      an npm release or a reinstall. "off" disables it.
+//      shipped server defaults this to DEFAULT_CATALOG_URL (catalog.json on
+//      the repo's `catalog` branch), which is how the daily refresh reaches
+//      users without an npm release or a reinstall. "off" disables it.
 //   3. Else (or if the fetch fails) the newer of the stale cache and the
 //      catalog.json bundled in the npm package.
 //   4. Else fail loud with an EMPTY catalog. A live adapter run is only an
@@ -23,7 +23,7 @@ import type { Catalog } from "../types.js";
 const TTL_MS = 6 * 60 * 60 * 1000; // 6 hours
 
 export const DEFAULT_CATALOG_URL =
-  "https://raw.githubusercontent.com/gyuch-an02/claude-omakase/main/catalog.json";
+  "https://raw.githubusercontent.com/gyuch-an02/claude-omakase/catalog/catalog.json";
 
 function remoteUrl(): string | null {
   const v = process.env["CLAUDE_OMAKASE_CATALOG_URL"]?.trim();

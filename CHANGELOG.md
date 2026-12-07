@@ -9,6 +9,10 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## [Unreleased]
 
+### Changed
+- **The daily catalog is published to the `catalog` branch, not committed to `main`.** One force-pushed orphan commit holds `catalog.json` and the previous one (`catalog.prev.json`); the workflow gates on the catalog contract itself, so the refresh PR, its auto-merge and `CATALOG_PR_TOKEN` are gone. The server's default catalog URL and `install.sh` point at the branch. `catalog.json` on `main` stays as a release-time snapshot, and `publish.yml` bundles the published catalog into the npm package.
+- Rollback is `gh workflow run catalog-refresh.yml -f rollback=true`; `scripts/verify-catalog-rollback.mjs` is removed.
+
 ## [0.8.0] — 2026-12-07
 
 Driven by measuring real usage: on the maintainer's machine the suggest hook had nudged in **199 of 200 sessions (1,442 nudges) with zero resulting installs**, and the catalog had been frozen since 2026-06-10 behind a green daily workflow.

@@ -7,10 +7,22 @@ on:
     # delays or drops scheduled runs under the top-of-the-hour load.
     - cron: "13 0 * * *"
   workflow_dispatch:
+    inputs:
+      adapters:
+        description: "Comma-separated adapter subset (empty = all). Others keep their published entries."
+        required: false
+        default: ""
+      rollback:
+        description: "Skip the build and republish catalog.prev.json as catalog.json"
+        type: boolean
+        default: false
 
+# The catalog is published to the orphan `catalog` branch (one force-pushed
+# commit: catalog.json + catalog.prev.json), not committed to main — a 7.7 MB
+# file rewritten daily would bloat every clone. main keeps a snapshot that is
+# refreshed at release time (offline fallback for the npm package and plugin).
 permissions:
   contents: write
-  pull-requests: write
 
 concurrency:
   group: catalog-refresh
@@ -21,11 +33,37 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
+      - name: Roll back to the previous published catalog
+        if: inputs.rollback
+        run: |
+          git fetch --depth=1 origin catalog
+          git show FETCH_HEAD:catalog.prev.json > "$RUNNER_TEMP/prev.json"
+          git show FETCH_HEAD:catalog.json > "$RUNNER_TEMP/catalog.published.json"
+          bash scripts/publish-catalog.sh "$RUNNER_TEMP/prev.json" "$RUNNER_TEMP/catalog.published.json"
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      # build-catalog diffs against the catalog at the repo root (retention,
+      # search_terms carry-over, id stability, shrink guard). That must be the
+      # PUBLISHED catalog, not main's release-time snapshot — otherwise every
+      # entry added since the last release is silently dropped.
+      - name: Seed the previous catalog from the catalog branch
+        if: ${{ !inputs.rollback }}
+        run: |
+          if git ls-remote --exit-code --heads origin catalog >/dev/null; then
+            git fetch --depth=1 origin catalog
+            git show FETCH_HEAD:catalog.json > catalog.json
+            cp catalog.json "$RUNNER_TEMP/catalog.published.json"
+          else
+            echo "::notice::no catalog branch yet — bootstrapping from main's snapshot"
+            cp catalog.json "$RUNNER_TEMP/catalog.published.json"
+          fi
       - uses: actions/setup-node@v6
         with:
           node-version: "20"
       - run: npm ci --no-audit --no-fund
+        if: ${{ !inputs.rollback }}
       - run: npm run build
+        if: ${{ !inputs.rollback }}
         # --probe drops entries whose skill_files 404 so the daily refresh does
         # not commit uninstallable community entries.
         #
@@ -36,8 +74,10 @@ jobs:
         # at the very end.
       - name: Federate catalog
         id: build
-        run: npm run build:catalog -- --probe
+        if: ${{ !inputs.rollback }}
+        run: npm run build:catalog -- --probe ${ADAPTERS:+--adapter "$ADAPTERS"}
         env:
+          ADAPTERS: ${{ inputs.adapters }}
           # Tokens live HERE — in CI, used only at federation (build) time. The
           # GITHUB_TOKEN is auto-injected by Actions (no setup); the github-skills
           # and skills-sh adapters and the star fill need it.
@@ -60,57 +100,35 @@ jobs:
       - name: Enrich new entries with search terms
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
-        if: env.ANTHROPIC_API_KEY != ''
+        if: ${{ !inputs.rollback && env.ANTHROPIC_API_KEY != '' }}
         continue-on-error: true
         run: npm run enrich:catalog -- --limit 1000
       - name: Adapter smoke test
+        if: ${{ !inputs.rollback }}
         run: npm run test:adapter -- --out adapter-smoke-report.json
         continue-on-error: true
       - uses: actions/upload-artifact@v7
-        if: always()
+        if: ${{ always() && !inputs.rollback }}
         with:
           name: adapter-smoke-report
           path: adapter-smoke-report.json
-      - name: Open PR if catalog.json changed
-        id: pr
-        uses: peter-evans/create-pull-request@v8
+      # The gate that a PR's CI used to be: nothing is published unless the
+      # offline contract holds (envelope, >=500 entries, unique slug ids, https
+      # sources, safe targets, verified == handpicked set).
+      - name: Catalog contract
+        if: ${{ !inputs.rollback }}
+        run: node --test scripts/catalog-contract.test.mjs
+      - uses: actions/upload-artifact@v7
+        if: ${{ !inputs.rollback }}
         with:
-          # A PR opened with GITHUB_TOKEN gets no `pull_request` CI (or CI that
-          # waits for manual approval), so the required check never reports.
-          # CATALOG_PR_TOKEN is a fine-grained PAT (this repo only, Contents +
-          # Pull requests: write); its PRs get CI like any human PR.
-          token: ${{ secrets.CATALOG_PR_TOKEN || secrets.GITHUB_TOKEN }}
-          commit-message: "chore(catalog): daily federated refresh"
-          branch: chore/catalog-refresh
-          delete-branch: true
-          title: "chore(catalog): daily federated refresh"
-          labels: catalog
-          body: |
-            Automated catalog refresh — ${{ steps.build.outputs.count }} entries.
-
-            Adapters that produced nothing this run (their previous entries were
-            kept): `${{ steps.build.outputs.failed || 'none' }}`
-
-            Auto-merges once `CI / build` passes (it runs the offline catalog
-            contract in `scripts/catalog-contract.test.mjs`). `verified` flags
-            can only come from `handpicked/` — that contract enforces it.
-          add-paths: |
-            catalog.json
-      - name: Enable auto-merge
-        # Only when the branch actually exists with changes: on an empty diff the
-        # action reports "closed"/"none" and deletes the branch.
-        if: steps.pr.outputs.pull-request-operation == 'created' || steps.pr.outputs.pull-request-operation == 'updated'
+          name: catalog
+          path: catalog.json
+          retention-days: 30
+      - name: Publish to the catalog branch
+        if: ${{ !inputs.rollback }}
+        run: bash scripts/publish-catalog.sh catalog.json "$RUNNER_TEMP/catalog.published.json"
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          PR: ${{ steps.pr.outputs.pull-request-number }}
-          HAS_PAT: ${{ secrets.CATALOG_PR_TOKEN != '' }}
-        run: |
-          gh pr merge "$PR" --auto --squash
-          # Without the PAT the PR's own CI run waits for approval (Actions tab →
-          # "Approve and run"); a dispatched CI run does NOT satisfy the required check.
-          if [ "$HAS_PAT" != "true" ]; then
-            echo "::warning::CATALOG_PR_TOKEN is not set — approve the PR's CI run by hand, or auto-merge will wait."
-          fi
       - name: Fail if any adapter produced nothing
         if: steps.build.outputs.failed != ''
         run: |

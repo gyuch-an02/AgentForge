@@ -82,7 +82,7 @@ install_hooks() {
 seed_catalog_cache() {
   local cache_dir="${XDG_CACHE_HOME:-$HOME/.cache}/claude-omakase"
   mkdir -p "$cache_dir"
-  local url="https://raw.githubusercontent.com/gyuch-an02/claude-omakase/main/catalog.json"
+  local url="https://raw.githubusercontent.com/gyuch-an02/claude-omakase/catalog/catalog.json"
   if curl -fsSL "$url" -o "$cache_dir/catalog.json"; then
     green "Seeded catalog cache at $cache_dir/catalog.json"
   else
