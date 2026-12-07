@@ -10,6 +10,10 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 ## [Unreleased]
 
 ### Fixed
+- **Repetition / usage-tracking hook was a no-op behind a symlinked plugin path** (e.g. `CLAUDE_CONFIG_DIR/plugins` → `~/.claude/plugins`): its entrypoint check compared a resolved path to an unresolved one. With no Skill/Read usage recorded, the prune check could offer to uninstall skills used daily. Now compares real paths.
+- Bare interpreter runs (`node dist/server.js`, `python run.py`) no longer count as a recurring task.
+- Hooks exit quietly on a `null` payload instead of crashing.
+- README: manual hooks snippet now includes `Skill|Read` (pinned by a contract test), the manual install uses `@latest`, and the nudge promise is worded accurately.
 - **Safety linter gaps.** A single NUL byte made a script "binary" and skipped linting entirely; `rm -rf ~` / `"$HOME"` / `--no-preserve-root`, `curl … | sudo bash`, `| python3`/`node`, `bash <(curl …)` and `sh -c "$(curl …)"` were not caught; and one defensive word ("prevent", "never") in SKILL.md prose dropped even critical findings like a `/dev/tcp` reverse shell. All files are now linted (NULs stripped), the patterns are widened, and defensive prose only downgrades a finding to a warning.
 - **`npm test` skipped top-level test files.** The unquoted `src/**/*.test.ts` glob only matched one directory deep, so `src/safety.test.ts` and `src/prerequisites.test.ts` never ran in CI. Running them exposed a real bug: the `## Prerequisites` section parser stopped at the heading line, so requirements listed there were never detected. Both fixed.
 - **Search priors no longer outvote relevance.** `find_skill`/`recommend_skills` added +25 for verified and up to +14 for popularity, more than a typical relevance gap: 7 of 11 "write …" queries returned `write-a-skill` (matched on "write" alone), and popular-but-wrong skills beat better matches. Priors are now +10 verified / +4 official / ≤+7 popularity; top-1 on ~40 hand-judged queries went 28 → 32.

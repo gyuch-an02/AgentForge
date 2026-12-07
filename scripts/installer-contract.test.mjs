@@ -133,6 +133,17 @@ test("plugin contract: hooks.json registers the same events/matcher as the insta
   }
 });
 
+test("docs contract: the README's manual hooks snippet uses the plugin's PostToolUse matcher", () => {
+  // Manual installers copy this snippet; a stale matcher (no Skill|Read) means no
+  // usage tracking, so the prune check offers to remove skills they use daily.
+  const cfg = JSON.parse(readFileSync(join(repoRoot, "hooks", "hooks.json"), "utf8"));
+  const readme = readFileSync(join(repoRoot, "README.md"), "utf8");
+  assert.ok(
+    readme.includes(`"matcher": "${cfg.hooks.PostToolUse[0].matcher}"`),
+    `README hooks snippet must use matcher "${cfg.hooks.PostToolUse[0].matcher}"`
+  );
+});
+
 test("plugin contract: the chef skill lives at the plugin's default skills path", () => {
   // Plugins auto-load skills/<name>/SKILL.md; the installers copy from the same
   // location (src/cli/install.ts URL + install.sh raw URL). If the directory
