@@ -15,14 +15,9 @@ updates:
     ignore:
       - dependency-name: "*"
         update-types: ["version-update:semver-patch"]
-      # Types must match the oldest supported Node (engines: >=20), not the newest.
-      - dependency-name: "@types/node"
-        update-types: ["version-update:semver-major"]
-      # eslint 10 failed CI (#166); upgrade by hand together with typescript-eslint.
-      - dependency-name: "eslint"
-        update-types: ["version-update:semver-major"]
-      # concurrently 10 needs Node >=22; engines still promise >=20.
-      - dependency-name: "concurrently"
+      # Majors (typescript 7, zod 4, eslint 10, @types/node past engines…) need a
+      # hand migration; a bot PR that can't pass CI is just noise. Bump them by hand.
+      - dependency-name: "*"
         update-types: ["version-update:semver-major"]
 
   - package-ecosystem: "github-actions"
