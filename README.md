@@ -55,7 +55,7 @@
 
 1. **You install the MCP server** — one `npx` command added to your MCP host config.
 2. **Claude watches** — the bundled `omakase-chef` skill instructs Claude to monitor your workflow in the background.
-3. **Claude notices** — after you repeat the same kind of manual task three times, Claude surfaces the right skill from the catalog. At most one unprompted nudge per session; the default is silence.
+3. **Claude notices** — after you repeat the same kind of manual task three times, Claude surfaces the right skill from the catalog. At most one unprompted skill suggestion per session (plus a one-time welcome in a brand-new setup); the default is silence.
 4. **You approve** — Claude installs it to `~/.claude/skills/` and it's active next session.
 
 First time? Claude greets you with a **starter pack** of universally useful skills so you're not starting from zero.
@@ -93,7 +93,7 @@ Restart your Claude session and the chef is active. No `settings.json` editing, 
 
 ```bash
 # 1. Install the omakase-chef skill + copy the hooks
-npx -y -p claude-omakase claude-omakase-install
+npx -y -p claude-omakase@latest claude-omakase-install
 
 # 2. Add the MCP server to your Claude Code config
 claude mcp add omakase -- npx -y claude-omakase@latest
@@ -263,7 +263,7 @@ Three [Claude Code hooks](https://docs.claude.com/en/docs/claude-code/hooks) mak
 | Hook | Event | What it does |
 |---|---|---|
 | `omakase-session-start.mjs` | `SessionStart` | At the start of a fresh session (`startup`/`clear`, not resume), tells Claude to run the chef's onboarding routine now — so new users get the starter pack without asking. Fires at most once per cooldown window. |
-| `omakase-repetition.mjs` | `PostToolUse` (Bash + edits) | Tracks command workflows (single commands **and** multi-step chains via n-gram detection) **and repeated edits to the same file** (`edit:<name>`, counted once per session) in one **cross-session** file with timestamps; when a task recurs 3× within a rolling window, nudges Claude to find a matching skill. Primitive tools (`grep`, `cut`, `find`, …) and VCS/build plumbing (`git status`, `npm run`, `gh pr`, …) are filtered out, so it fires on real *tasks*, not on the commands you run to do them. Stays silent if no catalog is available. |
+| `omakase-repetition.mjs` | `PostToolUse` (Bash + edits; Skill/Read for usage tracking) | Tracks command workflows (single commands **and** multi-step chains via n-gram detection) **and repeated edits to the same file** (`edit:<name>`, counted once per session) in one **cross-session** file with timestamps; when a task recurs 3× within a rolling window, nudges Claude to find a matching skill. Primitive tools (`grep`, `cut`, `find`, …) and VCS/build plumbing (`git status`, `npm run`, `gh pr`, …) are filtered out, so it fires on real *tasks*, not on the commands you run to do them. Stays silent if no catalog is available. |
 | `omakase-suggest.mjs` | `UserPromptSubmit` | Stays silent unless a prompt clearly asks for something an **established** skill does — human-verified, or widely installed (skills.sh) in a well-starred repo — and you don't have it. One stray matching word never qualifies; a skill shown once isn't shown again for 30 days. |
 
 **One shared nudge budget.** The repetition and suggest hooks draw from the same allowance: **1 unprompted nudge per session, 3 per day**. The chef taps your shoulder once; the default is silence. Measure it on your own history with `node scripts/eval-suggest.mjs` (replays `~/.claude/history.jsonl` locally and prints what would have fired).
@@ -279,7 +279,7 @@ Register them in your Claude Code `settings.json` (the installer prints this blo
       ] }
     ],
     "PostToolUse": [
-      { "matcher": "Bash|Edit|Write|MultiEdit|NotebookEdit", "hooks": [
+      { "matcher": "Bash|Edit|Write|MultiEdit|NotebookEdit|Skill|Read", "hooks": [
         { "type": "command", "command": "node ~/.claude/hooks/omakase/omakase-repetition.mjs" }
       ] }
     ],

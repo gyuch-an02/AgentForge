@@ -9,6 +9,12 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## [Unreleased]
 
+### Fixed
+- **Repetition / usage-tracking hook was a no-op behind a symlinked plugin path** (e.g. `CLAUDE_CONFIG_DIR/plugins` → `~/.claude/plugins`): its entrypoint check compared a resolved path to an unresolved one. With no Skill/Read usage recorded, the prune check could offer to uninstall skills used daily. Now compares real paths.
+- Bare interpreter runs (`node dist/server.js`, `python run.py`) no longer count as a recurring task.
+- Hooks exit quietly on a `null` payload instead of crashing.
+- README: manual hooks snippet now includes `Skill|Read` (pinned by a contract test), the manual install uses `@latest`, and the nudge promise is worded accurately.
+
 ## [0.9.0] — 2026-12-07
 
 ### Added

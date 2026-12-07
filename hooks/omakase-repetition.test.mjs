@@ -1,9 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, mkdirSync, writeFileSync } from "node:fs";
+import { mkdtempSync, mkdirSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { signatures, stripQuotedBodies, buildNote } from "./omakase-repetition.mjs";
 
@@ -209,4 +209,30 @@ test("repetition nudges draw from the shared budget: a second habit in the same 
   assert.equal(repeat("ruff check src/", 3, home), "", "second habit, same session → budget spent");
   const env = { OMAKASE_NUDGES_PER_SESSION: "5" };
   assert.notEqual(repeat("mypy src/", 3, home, env), "", "control: with budget it would nudge");
+});
+
+test("a bare interpreter running a script is not a task signature", () => {
+  assert.deepEqual(signatures("node dist/server.js"), []);
+  assert.deepEqual(signatures("python3 scripts/run.py --fast"), []);
+});
+
+test("the hook still runs when invoked through a symlinked plugin path", () => {
+  const link = join(mkdtempSync(join(tmpdir(), "omk-link-")), "hooks");
+  symlinkSync(dirname(HOOK), link);
+  const home = freshHome();
+  let out = "";
+  for (let i = 0; i < 3; i++) {
+    out = spawnSync("node", [join(link, "omakase-repetition.mjs")], {
+      input: JSON.stringify({ tool_name: "Bash", tool_input: { command: "pytest tests/" } }),
+      encoding: "utf8",
+      env: { ...process.env, HOME: home },
+    }).stdout.trim();
+  }
+  assert.match(out, /omakase hint/, "3rd run through the symlink nudges");
+});
+
+test("a null payload exits quietly", () => {
+  const res = spawnSync("node", [HOOK], { input: "null", encoding: "utf8", env: { ...process.env, HOME: freshHome() } });
+  assert.equal(res.status, 0);
+  assert.equal(res.stdout, "");
 });

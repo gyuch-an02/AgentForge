@@ -47,7 +47,7 @@
  *           OMAKASE_REPETITION_WINDOW_DAYS (default 14)
  */
 
-import { readFileSync } from "node:fs";
+import { readFileSync, realpathSync } from "node:fs";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import {
@@ -177,6 +177,10 @@ function classifyOne(segment) {
   // never become signatures.
   if (INLINE_EVAL_CMDS.has(head)) {
     if (tokens.slice(i + 1).some((t) => INLINE_EVAL_FLAGS.has(t))) return null;
+    // A bare interpreter (`node dist/server.js`, `python run.py`) says nothing
+    // about the task: three runs of the script you're developing aren't a
+    // recurring chore, and "node-type commands" burned the day's nudge budget.
+    if (head !== "ssh") return null;
     // `ssh host "remote; cmds"` carries no eval flag but the quoted body is
     // still remote code we shouldn't mine — recording bare "ssh" is enough.
     if (head === "ssh") return "ssh";
@@ -318,6 +322,8 @@ function main() {
   } catch {
     process.exit(0);
   }
+  // `null` / a bare number is valid JSON but not a hook payload.
+  if (!input || typeof input !== "object") process.exit(0);
   const toolName = input.tool_name;
   // Track real skill usage (including natural-language auto-triggered Skill calls)
   // before exiting for non-Bash/Edit tools.
@@ -446,6 +452,18 @@ export { signatures, classifyOne, stripQuotedBodies, buildNote };
 
 // Only consume stdin / exit when run as the hook entrypoint — importing this
 // module in a test must not block on fd 0 or kill the test process.
-if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
+// Compare real paths: import.meta.url is already resolved, argv[1] is not, so
+// a plugin path through a symlink (CLAUDE_CONFIG_DIR/plugins -> ~/.claude/plugins)
+// made the hook a silent no-op — no repetition hints, no usage tracking.
+if (isEntrypoint()) {
   main();
+}
+
+function isEntrypoint() {
+  if (!process.argv[1]) return false;
+  try {
+    return realpathSync(fileURLToPath(import.meta.url)) === realpathSync(process.argv[1]);
+  } catch {
+    return fileURLToPath(import.meta.url) === process.argv[1];
+  }
 }
