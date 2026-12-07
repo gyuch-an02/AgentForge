@@ -9,6 +9,9 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## [Unreleased]
 
+### Fixed
+- **Search priors no longer outvote relevance.** `find_skill`/`recommend_skills` added +25 for verified and up to +14 for popularity, more than a typical relevance gap: 7 of 11 "write …" queries returned `write-a-skill` (matched on "write" alone), and popular-but-wrong skills beat better matches. Priors are now +10 verified / +4 official / ≤+7 popularity; top-1 on ~40 hand-judged queries went 28 → 32.
+
 ## [0.9.0] — 2026-12-07
 
 ### Added
