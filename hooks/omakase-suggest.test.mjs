@@ -71,9 +71,14 @@ test("a prompt naming a verified catalog skill nudges with id and WHY", () => {
   assert.match(ctx, /human-verified/);
 });
 
-test("too-short prompts, unrelated prompts and slash commands stay silent", () => {
+test("too-short prompts, unrelated prompts, slash commands, and ! shell pass-throughs stay silent", () => {
   const cache = makeCache([ENTRY]);
-  for (const p of ["py cli", "what is the weather forecast tomorrow", "/python cli helper please"]) {
+  for (const p of [
+    "py cli",
+    "what is the weather forecast tomorrow",
+    "/python cli helper please",
+    "!npx skills add python cli helper",
+  ]) {
     assert.equal(fires(run(p, { home: freshHome(), cache })), false, p);
   }
 });
