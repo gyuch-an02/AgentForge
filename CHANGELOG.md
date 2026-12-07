@@ -9,6 +9,10 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## [Unreleased]
 
+### Fixed
+- **Safety linter gaps.** A single NUL byte made a script "binary" and skipped linting entirely; `rm -rf ~` / `"$HOME"` / `--no-preserve-root`, `curl … | sudo bash`, `| python3`/`node`, `bash <(curl …)` and `sh -c "$(curl …)"` were not caught; and one defensive word ("prevent", "never") in SKILL.md prose dropped even critical findings like a `/dev/tcp` reverse shell. All files are now linted (NULs stripped), the patterns are widened, and defensive prose only downgrades a finding to a warning.
+- **`npm test` skipped top-level test files.** The unquoted `src/**/*.test.ts` glob only matched one directory deep, so `src/safety.test.ts` and `src/prerequisites.test.ts` never ran in CI. Running them exposed a real bug: the `## Prerequisites` section parser stopped at the heading line, so requirements listed there were never detected. Both fixed.
+
 ## [0.9.0] — 2026-12-07
 
 ### Added
