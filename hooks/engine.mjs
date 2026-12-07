@@ -116,8 +116,9 @@ export function evaluateSessionStart(ctx = {}) {
     "[omakase session-start] A new session just started. Before other work, run the " +
     "omakase-chef skill's *Session start* routine ONCE, now: call omakase.list_installed_skills " +
     "and follow its `next_step` field. If the install list is empty, run the First-session flow — " +
-    "ask the one work-type question, then present the starter pack via omakase.recommend_skills as a " +
-    "checklist. If next_step indicates a starter-pack gap, present the missing staples as a checklist. " +
+    "ask the one work-type question, save the answer with omakase.set_profile, then call " +
+    "omakase.recommend_skills with NO context so it presents the starter pack as a checklist (passing " +
+    "the answer as context turns it into a single catalog search instead). If next_step indicates a starter-pack gap, present the missing staples as a checklist. " +
     "Otherwise stay quiet and wait for a workflow trigger. Serve at most one nudge; never a menu beyond " +
     "the starter-pack checklist; install nothing without explicit approval.";
 
