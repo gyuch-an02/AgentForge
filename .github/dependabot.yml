@@ -8,9 +8,22 @@ updates:
     open-pull-requests-limit: 5
     labels:
       - "dependencies"
+    # One PR per week for every minor bump instead of one PR per package.
+    groups:
+      minor:
+        update-types: ["minor"]
     ignore:
       - dependency-name: "*"
         update-types: ["version-update:semver-patch"]
+      # Types must match the oldest supported Node (engines: >=20), not the newest.
+      - dependency-name: "@types/node"
+        update-types: ["version-update:semver-major"]
+      # eslint 10 failed CI (#166); upgrade by hand together with typescript-eslint.
+      - dependency-name: "eslint"
+        update-types: ["version-update:semver-major"]
+      # concurrently 10 needs Node >=22; engines still promise >=20.
+      - dependency-name: "concurrently"
+        update-types: ["version-update:semver-major"]
 
   - package-ecosystem: "github-actions"
     directory: "/"
@@ -19,3 +32,6 @@ updates:
       day: "monday"
     labels:
       - "dependencies"
+    groups:
+      actions:
+        patterns: ["*"]
