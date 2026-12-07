@@ -30,6 +30,7 @@ export async function tryOp(
 
 export function statusIcon(skill: doctor.SkillHealth): string {
   if (!skill.skill_md_exists || skill.skill_md_empty) return "⚠️ ";
+  if (!skill.receipt_exists) return "👤";
   if (skill.in_catalog && skill.catalog_version && skill.installed_version &&
       skill.catalog_version !== skill.installed_version) return "🔄";
   if (skill.skill_md_exists && skill.receipt_exists) return "✅";
@@ -37,6 +38,7 @@ export function statusIcon(skill: doctor.SkillHealth): string {
 }
 
 export function catalogCell(skill: doctor.SkillHealth): string {
+  if (!skill.receipt_exists) return "—";
   if (!skill.in_catalog) return "✗ missing";
   if (skill.catalog_version && skill.installed_version &&
       skill.catalog_version !== skill.installed_version) return "update!";
@@ -58,7 +60,7 @@ export function renderTable(skills: doctor.SkillHealth[]): string {
     const icon = statusIcon(s);
     const name = clipName(s.id).padEnd(NAME_W);
     const skillMd = !s.skill_md_exists ? "✗ missing" : s.skill_md_empty ? "✗ empty  " : "✓        ";
-    const receipt = s.receipt_exists ? "✓      " : "✗ missing";
+    const receipt = s.receipt_exists ? "✓      " : "— yours  ";
     const catalog = catalogCell(s);
     return `│  ${icon}  ${name}${skillMd} ${receipt} ${catalog}`;
   });
@@ -191,7 +193,9 @@ export async function runTui(): Promise<void> {
     if (action === "remove") {
       const picks = await p.multiselect({
         message: "Select skills to remove:",
-        options: health.skills.map((s) => ({ value: s.id, label: s.id })),
+        // Only skills Omakase installed: the rest are the user's own work and
+        // uninstall_skill refuses them anyway (no receipt, no backup).
+        options: health.skills.filter((s) => s.receipt_exists).map((s) => ({ value: s.id, label: s.id })),
         required: false,
       });
       if (!p.isCancel(picks) && Array.isArray(picks) && picks.length > 0) {

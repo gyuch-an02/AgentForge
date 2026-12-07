@@ -64,7 +64,7 @@ Behavior:
   - Returns a clear error if the MCP host does not support sampling/createMessage.
   - Validates frontmatter, required sections, catalog Entry shape, and resolvable install commands before writing.
   - If draft_body is provided, validates that body and skips sampling.
-  - Writes the result to ~/.claude/skills/<slug>/SKILL.md.
+  - Writes the result to ~/.claude/skills/<slug>/SKILL.md; refuses if that skill already exists.
   - The draft is intentionally lightweight — Claude (you) is expected to iterate
     with the user, edit the file in place, and ultimately encourage them to PR it
     back to the community.
@@ -120,13 +120,20 @@ export async function handle(
     );
   }
 
+  // Never overwrite an existing skill (installed or the user's own) with a draft.
+  const dir = join(claudeCodeSkillsDir(), slug);
+  if (existsSync(join(dir, "SKILL.md"))) {
+    throw new Error(
+      `a skill named "${slug}" already exists at ${dir}; not overwriting it. Pass a different slug.`
+    );
+  }
+
   const body = args.draft_body
     ? args.draft_body
     : await generateWithSampling(server, { slug, taskDescription, triggers });
 
   await validateSkillDraft(body, { slug, triggers });
 
-  const dir = join(claudeCodeSkillsDir(), slug);
   mkdirSync(dir, { recursive: true });
   const path = join(dir, "SKILL.md");
   await writeFile(path, body, "utf8");
