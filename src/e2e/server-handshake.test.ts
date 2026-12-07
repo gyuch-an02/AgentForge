@@ -44,9 +44,10 @@ test("MCP stdio handshake: initialize + tools/list over a real process", async (
   });
   send({ jsonrpc: "2.0", method: "notifications/initialized" });
   send({ jsonrpc: "2.0", id: 2, method: "tools/list", params: {} });
+  send({ jsonrpc: "2.0", id: 3, method: "prompts/list", params: {} });
 
-  // Wait until the tools/list response (id 2) shows up, or time out.
-  const responses = await collectUntil(stdoutChunks, (msgs) => msgs.some((m) => m.id === 2), 8000);
+  // Wait until the tools/list and prompts/list responses show up, or time out.
+  const responses = await collectUntil(stdoutChunks, (msgs) => msgs.some((m) => m.id === 3), 8000);
 
   // (c) Every non-empty stdout line must be valid JSON — no banners/logs leaking.
   const lines = stdoutChunks.join("").split("\n").filter((l) => l.trim().length > 0);
@@ -55,9 +56,13 @@ test("MCP stdio handshake: initialize + tools/list over a real process", async (
   }
 
   // (a) initialize
-  const init = responses.find((m) => m.id === 1) as { result?: { serverInfo?: { name?: string } } } | undefined;
+  const init = responses.find((m) => m.id === 1) as
+    | { result?: { serverInfo?: { name?: string }; capabilities?: { prompts?: unknown }; instructions?: string } }
+    | undefined;
   assert.ok(init?.result, "initialize returned a result");
   assert.equal(init.result.serverInfo?.name, "claude-omakase");
+  assert.ok(init.result.capabilities?.prompts, "server advertises prompts capability");
+  assert.match(init.result.instructions ?? "", /proactive skill curator/i);
 
   // (b) tools/list returns the full toolset
   const list = responses.find((m) => m.id === 2) as
@@ -68,6 +73,16 @@ test("MCP stdio handshake: initialize + tools/list over a real process", async (
   for (const expected of EXPECTED_TOOLS) {
     assert.ok(names.includes(expected), `tools/list is missing ${expected}`);
   }
+
+  // (d) prompts/list returns omakase prompts
+  const promptList = responses.find((m) => m.id === 3) as
+    | { result?: { prompts?: Array<{ name: string }> } }
+    | undefined;
+  assert.ok(promptList?.result?.prompts, "prompts/list returned prompts");
+  const promptNames = promptList.result.prompts.map((p) => p.name);
+  assert.ok(promptNames.includes("omakase_session_start"));
+  assert.ok(promptNames.includes("omakase_check_health"));
+  assert.ok(promptNames.includes("omakase_suggest"));
 });
 
 // Accumulate stdout, parsing complete JSON lines, until `done` is satisfied.

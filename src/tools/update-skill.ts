@@ -15,7 +15,7 @@ Behavior:
 
 export async function handle(
   args: z.infer<typeof updateSkillInput>
-): Promise<{ ok: boolean; id: string; updated: boolean; message: string }> {
+): Promise<{ ok: boolean; id: string; updated: boolean; message: string; warning?: string }> {
   const catalog = await load();
   const entry = catalog.entries.find((e) => e.id === args.id);
   if (!entry) {
@@ -25,12 +25,15 @@ export async function handle(
     throw new Error("no skill_files for this entry");
   }
 
-  const { skillDir } = await install(entry, { force: true });
+  const { skillDir, warning } = await install(entry, { force: true });
 
   return {
     ok: true,
     id: entry.id,
     updated: true,
-    message: `Updated skill "${entry.name}" at ${skillDir}.`,
+    ...(warning ? { warning } : {}),
+    message:
+      `Updated skill "${entry.name}" at ${skillDir}.` +
+      (warning ? ` WARNING: ${warning}` : ""),
   };
 }

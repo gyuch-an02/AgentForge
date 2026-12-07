@@ -39,6 +39,7 @@ const HOOK_FILES = [
   "omakase-suggest.mjs",
   "_shared.mjs",
   "retrieval.mjs",
+  "engine.mjs",
 ];
 
 function hooksTargetDir(): string {
@@ -106,8 +107,7 @@ for you:
       { "hooks": [ { "type": "command", "command": ${command("omakase-session-start.mjs")} } ] }
     ],
     "PostToolUse": [
-      { "matcher": "Bash", "hooks": [ { "type": "command", "command": ${command("omakase-repetition.mjs")} } ] },
-      { "matcher": "Edit|Write|MultiEdit|NotebookEdit", "hooks": [ { "type": "command", "command": ${command("omakase-repetition.mjs")} } ] }
+      { "matcher": "Bash|Edit|Write|MultiEdit|NotebookEdit|Skill|Read", "hooks": [ { "type": "command", "command": ${command("omakase-repetition.mjs")} } ] }
     ],
     "UserPromptSubmit": [
       { "hooks": [ { "type": "command", "command": ${command("omakase-suggest.mjs")} } ] }

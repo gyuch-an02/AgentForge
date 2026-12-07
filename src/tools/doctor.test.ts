@@ -44,6 +44,32 @@ test("doctor: a receipt without a skill dir is an issue (skill_md missing)", asy
   assert.equal(res.issues, 1);
 });
 
+test("doctor: a skill with missing binary or env requirement is flagged as needs_setup, not broken", async (t) => {
+  const env = await withState(t);
+  const skillMdWithReq = `---
+name: missing-tool-skill
+requirements:
+  - bin:definitely-nonexistent-tool-999
+  - env:OMAKASE_DOCTOR_MISSING_TOKEN
+---
+# Skill
+`;
+  await installSkill(env, "missing-tool-skill", skillMdWithReq);
+
+  const res = await doctor();
+  const skill = res.skills.find((s) => s.id === "missing-tool-skill");
+  assert.ok(skill);
+  assert.equal(skill.status, "needs_setup");
+  assert.ok(skill.missing_requirements);
+  assert.equal(skill.missing_requirements.length, 2);
+  assert.ok(skill.setup_hints && skill.setup_hints.length >= 1);
+  assert.equal(res.healthy, 0);
+  assert.equal(res.needs_setup, 1);
+  assert.equal(res.broken, 0);
+  assert.equal(res.issues, 1);
+  assert.ok(res.note, "should explain MCP process env visibility");
+});
+
 // --- helpers ---
 
 interface Env {

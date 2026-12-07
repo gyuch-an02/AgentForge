@@ -121,6 +121,84 @@ test("quality floor: unverified needs installs AND a credible repo", () => {
   assert.equal(fires(run(prompt, { home: freshHome(), cache: makeCache([official]) })), false);
 });
 
+test("quality floor: relaxes to 100 installs / 50 stars on multi-word distinctive phrase match", () => {
+  const nicheSkill = {
+    ...ENTRY,
+    id: "db-migrate",
+    name: "db-migrate",
+    description: "Database migration assistant.",
+    verified: false,
+    installs: 150,
+    stars: 60,
+    search_terms: ["database schema migration"],
+  };
+  const hit = run("help me with database schema migration please", {
+    home: freshHome(),
+    cache: makeCache([nicheSkill]),
+  });
+  assert.match(ctxOf(hit.stdout), /db-migrate/);
+
+  // Without a distinctive phrase or repetition context, named match alone stays blocked below 1000 installs
+  const noPhrase = run("help me with db migrate assistant please", {
+    home: freshHome(),
+    cache: makeCache([nicheSkill]),
+  });
+  assert.equal(fires(noPhrase), false);
+
+  // When PostToolUse recently detected repetition, relaxed named match IS allowed
+  const repHome = freshHome();
+  mkdirSync(join(repHome, ".claude", "omakase-state"), { recursive: true });
+  writeFileSync(
+    join(repHome, ".claude", "omakase-state", "repetition.json"),
+    JSON.stringify({ events: {}, seq: [], nudged: [], lastRepetitionAt: Date.now() })
+  );
+  const withRep = run("help me with db migrate assistant please", {
+    home: repHome,
+    cache: makeCache([nicheSkill]),
+  });
+  assert.match(ctxOf(withRep.stdout), /db-migrate/);
+
+  // Still blocked if below absolute floor (e.g. 30 installs / 10 stars)
+  const tooLow = { ...nicheSkill, installs: 30, stars: 10 };
+  const miss = run("help me with database schema migration please", {
+    home: freshHome(),
+    cache: makeCache([tooLow]),
+  });
+  assert.equal(fires(miss), false);
+});
+
+test("usage tracking uses word boundaries and PostToolUse captures Skill/Read invocations", async () => {
+  const home = freshHome();
+  mkdirSync(join(home, ".claude", "skills", "art"), { recursive: true });
+  mkdirSync(join(home, ".claude", "skills", "pdf-helper"), { recursive: true });
+
+  // Substring "start" must NOT mark "art" as used
+  run("please start the development server right now", { home, cache: makeCache([]) });
+  const usagePath = join(home, ".claude", "omakase-state", "usage.json");
+  let usage = {};
+  try {
+    usage = JSON.parse(readFileSync(usagePath, "utf8"));
+  } catch {
+    usage = {};
+  }
+  assert.equal(usage["art"], undefined, '"start" must not match installed skill "art"');
+
+  // Exact word boundary "art" DOES mark "art" as used
+  run("help me generate pixel art assets for the app", { home, cache: makeCache([]) });
+  usage = JSON.parse(readFileSync(usagePath, "utf8"));
+  assert.ok(typeof usage["art"] === "number");
+
+  // PostToolUse Skill call tracks auto-triggered skills even when prompt never named them
+  const repHook = fileURLToPath(new URL("./omakase-repetition.mjs", import.meta.url));
+  spawnSync("node", [repHook], {
+    input: JSON.stringify({ tool_name: "Skill", tool_input: { skill: "omakase:pdf-helper" } }),
+    encoding: "utf8",
+    env: { ...process.env, HOME: home },
+  });
+  usage = JSON.parse(readFileSync(usagePath, "utf8"));
+  assert.ok(typeof usage["pdf-helper"] === "number", "PostToolUse Skill event records usage");
+});
+
 test("at most one nudge per session, even for a different skill", () => {
   const home = freshHome();
   const cache = makeCache([ENTRY, POPULAR]);

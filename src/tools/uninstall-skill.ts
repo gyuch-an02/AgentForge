@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { z } from "zod";
 import { claudeCodeSkillsDir, installedRecordsDir } from "../paths.js";
 import { isSafeId } from "../installer/code-skills.js";
+import { removeSkillUsageState } from "../../hooks/_shared.mjs";
 
 export const uninstallSkillInput = z.object({
   id: z
@@ -38,6 +39,7 @@ export async function handle(
 
   rmSync(skillDir, { recursive: true, force: true });
   rmSync(receiptPath, { force: true });
+  removeSkillUsageState(args.id);
 
   return {
     ok: true,

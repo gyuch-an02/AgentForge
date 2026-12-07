@@ -17,6 +17,8 @@ import { Server } from "@modelcontextprotocol/sdk/server/index.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import {
   CallToolRequestSchema,
+  GetPromptRequestSchema,
+  ListPromptsRequestSchema,
   ListToolsRequestSchema,
 } from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod";
@@ -31,8 +33,15 @@ import * as uninstallSkill from "./tools/uninstall-skill.js";
 import * as updateSkill from "./tools/update-skill.js";
 import * as doctor from "./tools/doctor.js";
 import * as offer from "./tools/offer.js";
+import { evaluatePromptSubmit, evaluateSessionStart } from "./core/hooks.js";
 import { DEFAULT_CATALOG_URL } from "./catalog/cache.js";
 
+const SERVER_INSTRUCTIONS = [
+  "Claude Omakase is a proactive skill curator (observe -> pick one -> ask first -> install on approval).",
+  "Silence is the default: offer at most ONE skill per session, only when it clearly fits the user's current task, and never install without explicit user approval.",
+  "When starting a fresh session in a client without CLI hooks, call list_installed_skills once and follow its next_step field for starter-pack onboarding.",
+  "When install_skill or doctor_skills reports missing_requirements or setup_hints, present the exact setup commands to the user before proceeding.",
+].join(" ");
 interface Tool {
   name: string;
   description: string;
@@ -67,9 +76,10 @@ async function main(): Promise<void> {
   console.info = (...args: unknown[]) => console.error(...args);
   console.debug = (...args: unknown[]) => console.error(...args);
 
+  const serverSessionId = `mcp-${process.pid}-${Date.now()}`;
   const server = new Server(
     { name: "claude-omakase", version: packageVersion() },
-    { capabilities: { tools: {} } }
+    { capabilities: { tools: {}, prompts: {} }, instructions: SERVER_INSTRUCTIONS }
   );
 
   const tools: Tool[] = [
@@ -164,6 +174,93 @@ async function main(): Promise<void> {
         ],
       };
     }
+  });
+
+  server.setRequestHandler(ListPromptsRequestSchema, async () => ({
+    prompts: [
+      {
+        name: "omakase_session_start",
+        description: "Run proactive Omakase onboarding and stale skill prune check for this session.",
+      },
+      {
+        name: "omakase_check_health",
+        description: "Diagnose installed skills for broken files/receipts or missing prerequisites with actionable setup hints.",
+      },
+      {
+        name: "omakase_suggest",
+        description: "Check whether an established, uninstalled catalog skill clearly fits the user's current task.",
+        arguments: [
+          {
+            name: "task",
+            description: "Brief description of what the user is working on right now.",
+            required: true,
+          },
+        ],
+      },
+    ],
+  }));
+
+  server.setRequestHandler(GetPromptRequestSchema, async (req) => {
+    if (req.params.name === "omakase_session_start") {
+      const decision = evaluateSessionStart({
+        source: "startup",
+        sessionId: serverSessionId,
+        commit: true,
+      });
+      const text =
+        decision.additionalContext ??
+        "[omakase session-start] Starter pack is complete and no stale skills need pruning. Stay quiet and wait for a workflow trigger.";
+      return {
+        description: "Omakase Session Start Advice",
+        messages: [
+          {
+            role: "user" as const,
+            content: { type: "text" as const, text },
+          },
+        ],
+      };
+    }
+    if (req.params.name === "omakase_check_health") {
+      const res = await doctor.handle();
+      const text =
+        "Review the Claude Omakase skill health report below. " +
+        "Separately summarize: (1) any `broken` skills (missing/empty SKILL.md or receipt) and how to reinstall them, " +
+        "and (2) any `needs_setup` skills with their exact `setup_hints` commands. " +
+        "If all skills are healthy, confirm concisely in one sentence.\n\n" +
+        "```json\n" +
+        JSON.stringify(res, null, 2) +
+        "\n```";
+      return {
+        description: "Omakase Doctor Health Report",
+        messages: [
+          {
+            role: "user" as const,
+            content: { type: "text" as const, text },
+          },
+        ],
+      };
+    }
+    if (req.params.name === "omakase_suggest") {
+      const task = String(req.params.arguments?.["task"] ?? "").trim();
+      const decision = evaluatePromptSubmit({
+        prompt: task,
+        sessionId: serverSessionId,
+        commit: true,
+      });
+      const text =
+        decision.additionalContext ??
+        "[omakase suggest] No uninstalled high-confidence skill matched this task (or the session nudge budget is spent). Carry on normally without offering a skill.";
+      return {
+        description: "Omakase Contextual Skill Suggestion",
+        messages: [
+          {
+            role: "user" as const,
+            content: { type: "text" as const, text },
+          },
+        ],
+      };
+    }
+    throw new Error(`unknown prompt: ${req.params.name}`);
   });
 
   const transport = new StdioServerTransport();

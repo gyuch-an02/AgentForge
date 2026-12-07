@@ -1,4 +1,4 @@
-import { mkdirSync, renameSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync } from "node:fs";
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { z } from "zod";
@@ -6,6 +6,7 @@ import { load } from "../catalog/cache.js";
 import * as codeSkills from "../installer/code-skills.js";
 import { installedRecordsDir } from "../paths.js";
 import type { InstalledRecord, UserParam } from "../types.js";
+import { checkRequirements, extractRequirements } from "../prerequisites.js";
 
 export const installSkillInput = z.object({
   id: z.string().min(1).describe("Catalog entry id to install (from find_skill results)."),
@@ -54,11 +55,35 @@ export async function handle(args: z.infer<typeof installSkillInput>) {
     entry_snapshot: entry,
   };
 
-  const { skillDir, files, warning } = await codeSkills.install(entry, { force: args.force });
+  const { skillDir, files, warning: installWarning } = await codeSkills.install(entry, { force: args.force });
   record.skill_dir = skillDir;
+
+  let skillMdContent = "";
+  const skillMdPath = join(skillDir, "SKILL.md");
+  if (existsSync(skillMdPath)) {
+    try {
+      skillMdContent = readFileSync(skillMdPath, "utf8");
+    } catch {
+      // Ignore read failure
+    }
+  }
+
+  const reqs = extractRequirements(entry, skillMdContent);
+  const reqStatus = checkRequirements(reqs);
+
+  const warnings = [
+    installWarning,
+    !reqStatus.satisfied ? `Missing prerequisites: ${reqStatus.missing.join("; ")}` : undefined,
+  ].filter(Boolean);
+  const combinedWarning = warnings.length > 0 ? warnings.join(" | ") : undefined;
+  const setupStep =
+    reqStatus.setupHints.length > 0
+      ? `Guide the user through prerequisite setup first: ${reqStatus.setupHints.join("; ")}. `
+      : "";
+
   const summary =
     `Installed skill "${entry.name}" at ${skillDir} (${files} file${files === 1 ? "" : "s"}). Claude will pick it up next session.` +
-    (warning ? ` WARNING: ${warning}` : "");
+    (combinedWarning ? ` WARNING: ${combinedWarning}` : "");
 
   await writeReceipt(record);
 
@@ -68,9 +93,13 @@ export async function handle(args: z.infer<typeof installSkillInput>) {
     id: entry.id,
     skill_dir: record.skill_dir ?? null,
     files,
-    ...(warning ? { warning } : {}),
+    requirements: reqs,
+    missing_requirements: reqStatus.missing,
+    ...(reqStatus.setupHints.length > 0 ? { setup_hints: reqStatus.setupHints } : {}),
+    ...(combinedWarning ? { warning: combinedWarning } : {}),
     next_step:
-      (warning ? `FIRST tell the user plainly that the install is incomplete: ${warning} ` : "") +
+      (combinedWarning ? `FIRST tell the user plainly about the warning: ${combinedWarning} ` : "") +
+      setupStep +
       `Onboard the user now, in this order: ` +
       `(1) tell them the exact files landed at ${skillDir}; ` +
       `(2) give them the ONE trigger phrase to activate "${entry.name}" — read it from the skill's frontmatter if present; ` +

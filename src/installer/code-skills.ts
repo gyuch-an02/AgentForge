@@ -7,6 +7,7 @@ import { writeFile } from "node:fs/promises";
 import { basename, dirname, join } from "node:path";
 import { claudeCodeSkillsDir } from "../paths.js";
 import type { Entry, SkillFile } from "../types.js";
+import { lintFiles } from "../safety.js";
 
 // Bound each skill-file download so a slow or hostile source can't hang the
 // install or exhaust memory.
@@ -149,7 +150,9 @@ SKILL.md content from the upstream source:
       return { skillDir: dest, files: 1 };
     }
 
-    const { files, executable, warning } = await resolveSkillFiles(entry);
+    const { files, executable, warning: initialWarning } = await resolveSkillFiles(entry);
+    const downloadedForLint: { path: string; content: string; isExecutable: boolean }[] = [];
+
     for (const file of files) {
       if (!isSafeRelative(file.target)) {
         throw new Error(`unsafe skill target path: ${file.target}`);
@@ -161,11 +164,35 @@ SKILL.md content from the upstream source:
       mkdirSync(dirname(target), { recursive: true });
       const buf = await downloadCapped(file.source);
       await writeFile(target, buf);
-      if (executable.has(file.target)) chmodSync(target, 0o755);
+      const isExec = executable.has(file.target);
+      if (isExec) chmodSync(target, 0o755);
+
+      // Lint every non-binary file (up to MAX_SKILL_FILE_BYTES) so a large padded
+      // script cannot bypass safety checks.
+      if (!isLikelyBinary(buf)) {
+        downloadedForLint.push({
+          path: file.target,
+          content: buf.toString("utf8"),
+          isExecutable: isExec,
+        });
+      }
     }
 
+    // Safety guardrail check
+    const safetyResult = lintFiles(downloadedForLint);
+    if (!safetyResult.safe) {
+      const msgs = safetyResult.critical.map((c) => `${c.rule} (${c.file}:${c.line ?? 0}): ${c.message}`).join("; ");
+      throw new Error(`Security guardrail rejected skill: ${msgs}`);
+    }
+
+    const warningParts = [
+      initialWarning,
+      ...safetyResult.warnings.map((w) => `Safety note (${w.file}): ${w.message}`),
+    ].filter(Boolean);
+    const combinedWarning = warningParts.length > 0 ? warningParts.join("; ") : undefined;
+
     commitStage(stage, dest, Boolean(options.force));
-    return { skillDir: dest, files: files.length, ...(warning ? { warning } : {}) };
+    return { skillDir: dest, files: files.length, ...(combinedWarning ? { warning: combinedWarning } : {}) };
   } catch (e) {
     rmSync(stage, { recursive: true, force: true });
     throw e;
@@ -278,4 +305,9 @@ function commitStage(stage: string, dest: string, force: boolean): void {
 
 function safeTempPrefix(id: string): string {
   return id.replace(/[^a-zA-Z0-9._-]/g, "-").slice(0, 40) || "skill";
+}
+
+function isLikelyBinary(buf: Buffer): boolean {
+  const sample = buf.subarray(0, Math.min(buf.byteLength, 8192));
+  return sample.includes(0);
 }

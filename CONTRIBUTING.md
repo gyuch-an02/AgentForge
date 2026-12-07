@@ -66,7 +66,7 @@ npm test
 npm run build:catalog
 ```
 
-CI runs the same on every PR.
+CI runs the same on every PR. Don't skip `npm run typecheck`: `npm test` runs through tsx, which strips types without checking them, and the repo has `noUncheckedIndexedAccess` on (so `match[1]` is `string | undefined`).
 
 Notes from the first contributor timing pass:
 
