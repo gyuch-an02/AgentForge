@@ -32,10 +32,15 @@ function remoteUrl(): string | null {
 
 const cachePath = () => join(omakaseCacheDir(), "catalog.json");
 
+// In-memory cache for the parsed & sanitized catalog keyed by (path, mtimeMs, size).
+// Avoids re-reading and JSON.parse-ing the ~8 MB catalog.json on every MCP tool call
+// while automatically invalidating whenever the file changes on disk or env switches.
+let memCache: { path: string; mtimeMs: number; size: number; catalog: Catalog } | null = null;
+
 // Public loader: always returns a sanitized catalog so scraped-tag pollution
 // (HTML fragments, markup punctuation) never reaches search/recommend.
 export async function load(): Promise<Catalog> {
-  return sanitizeCatalog(await loadRaw());
+  return loadRaw();
 }
 
 async function loadRaw(): Promise<Catalog> {
@@ -105,7 +110,7 @@ async function loadRaw(): Promise<Catalog> {
     entries,
   };
   await writeCache(catalog);
-  return catalog;
+  return sanitizeCatalog(catalog);
 }
 
 async function loadRemote(url: string): Promise<Catalog> {
@@ -128,15 +133,16 @@ async function loadRemote(url: string): Promise<Catalog> {
     );
   }
   await writeCache(catalog);
-  return catalog;
+  return sanitizeCatalog(catalog);
 }
 
 function readFreshCache(): Catalog | null {
   const path = cachePath();
   if (!existsSync(path)) return null;
-  const age = Date.now() - statSync(path).mtimeMs;
+  const st = statSync(path);
+  const age = Date.now() - st.mtimeMs;
   if (age > TTL_MS) return null;
-  return readCatalogFile(path);
+  return readCatalogFile(path, st);
 }
 
 function readBundled(): Catalog | null {
@@ -148,9 +154,22 @@ function readBundled(): Catalog | null {
 // Parse a catalog file, returning null on bad JSON OR a structurally invalid
 // catalog (e.g. missing `entries`). Returning null lets the loader fall through
 // to the next source rather than crash downstream on `entries.map`.
-function readCatalogFile(path: string): Catalog | null {
+function readCatalogFile(path: string, preStat?: { mtimeMs: number; size: number }): Catalog | null {
   try {
-    return normalizeCatalog(JSON.parse(readFileSync(path, "utf8")) as unknown);
+    const st = preStat ?? statSync(path);
+    if (
+      memCache &&
+      memCache.path === path &&
+      memCache.mtimeMs === st.mtimeMs &&
+      memCache.size === st.size
+    ) {
+      return memCache.catalog;
+    }
+    const normalized = normalizeCatalog(JSON.parse(readFileSync(path, "utf8")) as unknown);
+    if (!normalized) return null;
+    const sanitized = sanitizeCatalog(normalized);
+    memCache = { path, mtimeMs: st.mtimeMs, size: st.size, catalog: sanitized };
+    return sanitized;
   } catch {
     return null;
   }
@@ -185,6 +204,7 @@ async function writeCache(catalog: Catalog, opts: { expired?: boolean } = {}): P
   try {
     await writeFile(tmpPath, JSON.stringify(catalog, null, 2) + "\n", "utf8");
     renameSync(tmpPath, finalPath);
+    memCache = null;
     if (opts.expired) {
       const old = new Date(Date.now() - TTL_MS - 1000);
       utimesSync(finalPath, old, old);

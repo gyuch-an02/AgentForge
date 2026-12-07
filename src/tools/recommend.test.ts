@@ -41,7 +41,7 @@ function offlineStarter(id: string, tags: string[] = []): Entry {
   };
 }
 
-test("recommend_skills: first-time starter pack returns the full checklist, context-ranked", async (t) => {
+test("recommend_skills: first-time user with explicit context gets a catalog match, not forced starter pack", async (t) => {
   await withIsolatedOmakaseState(t, [
     starterEntry({
       id: "jupyter-notebook",
@@ -53,7 +53,7 @@ test("recommend_skills: first-time starter pack returns the full checklist, cont
       id: "playwright",
       name: "Playwright",
       description: "Browser automation and frontend testing.",
-      tags: ["starter-pack", "browser", "testing", "frontend"],
+      tags: ["browser", "testing", "frontend"],
     }),
     starterEntry({
       id: "openai-docs",
@@ -69,11 +69,44 @@ test("recommend_skills: first-time starter pack returns the full checklist, cont
     })
   );
 
+  assert.equal(result.mode, "profile-search", "explicit ask beats onboarding even on a first session");
+  assert.equal(result.recommendations[0]?.id, "playwright");
+});
+
+test("recommend_skills: first-time starter pack (no context) returns full checklist, profile-ranked", async (t) => {
+  await withIsolatedOmakaseState(
+    t,
+    [
+      starterEntry({
+        id: "jupyter-notebook",
+        name: "Jupyter Notebook",
+        description: "Work with notebooks and data analysis.",
+        tags: ["starter-pack", "python", "data"],
+      }),
+      starterEntry({
+        id: "playwright",
+        name: "Playwright",
+        description: "Browser automation and frontend testing.",
+        tags: ["starter-pack", "browser", "testing", "frontend"],
+      }),
+      starterEntry({
+        id: "openai-docs",
+        name: "OpenAI Docs",
+        description: "Use current OpenAI API documentation.",
+        tags: ["starter-pack", "openai", "docs"],
+      }),
+    ],
+    [],
+    { role: "frontend browser testing" }
+  );
+
+  const result = await handle(recommendInput.parse({}));
+
   // Onboarding exception: present every staple as a checklist, not one pick.
   assert.equal(result.mode, "starter-pack");
   assert.equal(result.present_as, "checklist");
   assert.equal(result.recommendations.length, 3, "all staples returned for the checklist");
-  assert.equal(result.recommendations[0]?.id, "playwright", "most relevant ranked first");
+  assert.equal(result.recommendations[0]?.id, "playwright", "most relevant ranked first by profile");
 });
 
 test("recommend_skills: first-time checklist ignores limit and returns all staples", async (t) => {

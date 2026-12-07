@@ -25,16 +25,16 @@ IMPORTANT: default limit is 1. Do not increase it unless the user explicitly ask
 This is an omakase product — you pick one and serve it, not a menu.
 
 When to call:
-  - First session (no skills installed): ask what the user works on, then call with that as context.
-  - User mentions a recurring workflow by name.
+  - First session (no skills installed, no specific ask): call with NO context to serve the full starter pack.
+  - User mentions a specific task or recurring workflow: call with that as context (even for a first-time user, an explicit ask searches the catalog instead of forcing the starter pack).
   - User asks "what should I install?" — call once, return one result.
 
 After getting a result: present ONE recommendation with a one-sentence reason, then ask "install it?".
 Never show a list. Never show more than one option at a time.
 
-Special behavior (STARTER-PACK / ONBOARDING — both empty and partial):
-  - No skills installed → offers the FULL starter pack.
-  - Some skills installed but the starter pack is incomplete and the user gave no specific ask → offers ALL the missing starter-pack staples. Use this to complete a user's starter pack after they've installed a few.
+Special behavior (STARTER-PACK / ONBOARDING — both empty and partial, when NO explicit context is given):
+  - No skills installed and no explicit context → offers the FULL starter pack (ranked by profile if set).
+  - Some skills installed, starter pack incomplete, and no explicit context → offers ALL missing starter-pack staples.
   - In BOTH cases, if the MCP client supports elicitation, the tool shows the user a REAL interactive checkbox picker (one box per skill) and installs exactly what they check — no text parsing, no follow-up install_skill calls. Returns mode "installed" (with the chosen skills) or "declined".
   - If the client does NOT support elicitation, it returns the candidates as a Markdown checklist instead (mode "starter-pack" or "starter-pack-gap", present_as "checklist"); show it, ask which to install, then call install_skill once per pick.
   - Recommendations always exclude skills the user already has installed.
@@ -69,15 +69,15 @@ export async function handle(args: z.infer<typeof recommendInput>, server?: Serv
   const missingStarter = starterPack.filter(notInstalled);
 
   // Starter-pack onboarding — the one flow that touches more than one skill.
-  // Two entry points, one behavior:
-  //   • First-time user (nothing installed) → offer the WHOLE starter pack.
-  //   • Returning user, incomplete pack, no explicit ask → offer the missing
-  //     staples (the "gap"). Gate on the absence of an *explicit* ask
-  //     (args.context), NOT the combined query: a saved profile makes `query`
-  //     non-empty, but the chef still wants the gap nudge when the user hasn't
-  //     asked for anything specific — the profile only ranks which staple leads.
+  // Two entry points, one behavior — gated on the absence of an explicit ask:
+  //   • First-time user (nothing installed) with no explicit ask → FULL starter pack.
+  //   • Returning user, incomplete pack, no explicit ask → missing staples ("gap").
+  // When the user DOES provide an explicit ask (args.context), honor their
+  // concrete request via catalog search even on a first session instead of
+  // ignoring what they asked for. A saved profile still ranks the starter pack
+  // when `ask` is omitted.
   const firstTime = installedIds.size === 0;
-  if (firstTime || (!ask && missingStarter.length > 0)) {
+  if (!ask && (firstTime || missingStarter.length > 0)) {
     const candidates = orderAll(firstTime ? starterPack : missingStarter, query);
     if (candidates.length > 0) {
       return serveStarterPack({

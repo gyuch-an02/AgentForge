@@ -37,6 +37,10 @@ export const STOPWORDS = new Set([
   "system", "data", "app", "apps", "run", "running", "build", "test", "tests",
   "server", "client", "service", "script", "scripts", "line", "lines",
   "project", "function", "value", "string", "number", "output", "input",
+  // Conversational cadence words ("I keep doing X weekly") that falsely pulled
+  // in Google Keep (`gws-keep`) and weekly-digest skills. Verified zero-regression
+  // on 385-session history replay via scripts/eval-suggest.mjs (59 -> 59 nudges).
+  "keep", "weekly",
 ]);
 
 // Field weights: the prior on WHERE a term matched. id/tag are strong signals;
@@ -219,7 +223,7 @@ const PROACTIVE_IGNORE = new Set(
     "same such only very too still again now new one two first last next out up down off over under " +
     "after before between both about using used user users add added create make made write better " +
     "improve good best let lets its has had were been being does did done got going go see look " +
-    "think know say said way thing things something anything everything text name names"
+    "think know say said way thing things something anything everything text name names keep weekly"
   ).split(" ")
 );
 

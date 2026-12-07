@@ -40,7 +40,7 @@ function run(prompt, { home, cache, sessionId = "s1", env = {} } = {}) {
   const res = spawnSync("node", [HOOK], {
     input: JSON.stringify({ prompt, session_id: sessionId }),
     encoding: "utf8",
-    env: { ...process.env, HOME: home, XDG_CACHE_HOME: cache, ...env },
+    env: { ...process.env, CLAUDE_CONFIG_DIR: "", HOME: home, XDG_CACHE_HOME: cache, ...env },
   });
   return res;
 }
@@ -198,7 +198,7 @@ test("usage tracking uses word boundaries and PostToolUse captures Skill/Read in
   spawnSync("node", [repHook], {
     input: JSON.stringify({ tool_name: "Skill", tool_input: { skill: "omakase:pdf-helper" } }),
     encoding: "utf8",
-    env: { ...process.env, HOME: home },
+    env: { ...process.env, CLAUDE_CONFIG_DIR: "", HOME: home },
   });
   usage = JSON.parse(readFileSync(usagePath, "utf8"));
   assert.ok(typeof usage["pdf-helper"] === "number", "PostToolUse Skill event records usage");
@@ -316,7 +316,7 @@ test("malformed stdin exits cleanly without output", () => {
   const res = spawnSync("node", [HOOK], {
     input: "not json",
     encoding: "utf8",
-    env: { ...process.env, HOME: freshHome() },
+    env: { ...process.env, CLAUDE_CONFIG_DIR: "", HOME: freshHome() },
   });
   assert.equal(res.status, 0);
   assert.equal(res.stdout.trim(), "");

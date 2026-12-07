@@ -12,6 +12,10 @@ on:
         description: "Comma-separated adapter subset (empty = all). Others keep their published entries."
         required: false
         default: ""
+      enrich_ids:
+        description: "Comma-separated entry ids to force re-enrich (e.g. anthropics-skills-pptx,anthropics-skills-xlsx)"
+        required: false
+        default: ""
       rollback:
         description: "Skip the build and republish catalog.prev.json as catalog.json"
         type: boolean
@@ -100,9 +104,14 @@ jobs:
       - name: Enrich new entries with search terms
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          ENRICH_IDS: ${{ inputs.enrich_ids }}
         if: ${{ !inputs.rollback && env.ANTHROPIC_API_KEY != '' }}
         continue-on-error: true
-        run: npm run enrich:catalog -- --limit 1000
+        run: |
+          if [ -n "$ENRICH_IDS" ]; then
+            npm run enrich:catalog -- --ids "$ENRICH_IDS"
+          fi
+          npm run enrich:catalog -- --limit 1000
       - name: Adapter smoke test
         if: ${{ !inputs.rollback }}
         run: npm run test:adapter -- --out adapter-smoke-report.json

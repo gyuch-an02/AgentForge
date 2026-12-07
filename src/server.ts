@@ -93,7 +93,10 @@ async function main(): Promise<void> {
       name: "list_installed_skills",
       description: listInstalled.listInstalledDescription,
       inputSchema: listInstalled.listInstalledInput,
-      handle: () => listInstalled.handle(),
+      handle: (args) => {
+        listInstalled.listInstalledInput.parse(args);
+        return listInstalled.handle();
+      },
     },
     {
       name: "install_skill",
@@ -117,7 +120,10 @@ async function main(): Promise<void> {
       name: "doctor_skills",
       description: doctor.doctorDescription,
       inputSchema: doctor.doctorInput,
-      handle: () => doctor.handle(),
+      handle: (args) => {
+        doctor.doctorInput.parse(args);
+        return doctor.handle();
+      },
     },
     {
       name: "recommend_skills",
