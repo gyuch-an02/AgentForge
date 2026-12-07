@@ -48,7 +48,7 @@ Two-phase: **federation in CI/build time → serving at runtime.** They do not
 run together on the user's machine — the server reads a pre-built `catalog.json`,
 it does not fetch upstream sources live. It DOES follow the published catalog:
 `server.ts` defaults `CLAUDE_OMAKASE_CATALOG_URL` to the `catalog.json` on
-`main` (TTL-cached in `src/catalog/cache.ts`; `off` disables), so the daily
+the `catalog` branch (TTL-cached in `src/catalog/cache.ts`; `off` disables), so the daily
 refresh reaches users without an npm release. The loader itself stays offline
 unless that env is set — tests rely on it.
 
@@ -70,9 +70,14 @@ unless that env is set — tests rely on it.
   `github-skills` is a rolling sample and only kept when it failed —
   `fetchAllDetailed` reports failures), a deduped entry keeps an
   already-published id, a >30% shrink is refused,
-  and the daily workflow goes red *after* publishing what worked. The refresh
-  PR auto-merges once CI passes `scripts/catalog-contract.test.mjs`.
-- `catalog.json` is committed and shipped in the npm package.
+  and the daily workflow goes red *after* publishing what worked.
+- The daily workflow **publishes to the orphan `catalog` branch** (one
+  force-pushed commit: `catalog.json` + `catalog.prev.json`) after
+  `scripts/catalog-contract.test.mjs` passes — no PR, nothing committed to
+  `main`. It seeds its "previous" catalog from that branch, not from `main`.
+- `catalog.json` on `main` is a **release-time snapshot** (offline fallback for
+  the npm package, the plugin hooks, and the contract test in CI);
+  `publish.yml` bundles the published catalog into the npm package.
 
 **Runtime — `src/server.ts` (stdio MCP)**
 - Registers ~10 tools: `find_skill`, `list_installed_skills`, `install_skill`,

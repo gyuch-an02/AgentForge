@@ -27,6 +27,14 @@ jobs:
 
       - run: npm run build
 
+      # main's catalog.json is a release-time snapshot; bundle the catalog that
+      # is actually published so the offline fallback is as fresh as possible.
+      - name: Bundle the published catalog
+        run: |
+          git fetch --depth=1 origin catalog
+          git show FETCH_HEAD:catalog.json > catalog.json
+          node --test scripts/catalog-contract.test.mjs
+
       - name: Publish (npm OIDC Trusted Publishing)
         run: npm publish --access public --provenance
         env:

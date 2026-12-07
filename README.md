@@ -296,7 +296,7 @@ Tunable via env vars: `OMAKASE_NUDGES_PER_SESSION` (default 1) and `OMAKASE_NUDG
 
 ## Catalog
 
-The catalog is federated from multiple sources in CI. Adapters generate entries; a daily CI job opens a PR when the committed catalog drifts and **merges it automatically once CI passes** (see [`docs/automation.md`](docs/automation.md)). **You never reinstall to get new skills:** the server follows the catalog committed on `main` (one cached GET per 6 hours to `raw.githubusercontent.com`; set `CLAUDE_OMAKASE_CATALOG_URL=off` to stay on the bundled copy), and the MCP config runs `claude-omakase@latest` so code updates arrive on the next session too. It never scrapes upstream sources on your machine.
+The catalog is federated from multiple sources in CI. Adapters generate entries; a daily CI job rebuilds the catalog and **publishes it to the repo's `catalog` branch once the catalog contract passes** (see [`docs/automation.md`](docs/automation.md)); the `catalog.json` on `main` is a release-time snapshot used as the offline fallback. **You never reinstall to get new skills:** the server follows the published catalog (one cached GET per 6 hours to `raw.githubusercontent.com`; set `CLAUDE_OMAKASE_CATALOG_URL=off` to stay on the bundled copy), and the MCP config runs `claude-omakase@latest` so code updates arrive on the next session too. It never scrapes upstream sources on your machine.
 
 | Adapter | Source | Notes |
 |---|---|---|

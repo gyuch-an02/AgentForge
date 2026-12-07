@@ -13,6 +13,8 @@ maintainer/dev escape hatch behind `OMAKASE_ALLOW_LIVE_FETCH=1`, which itself
 logs that it is slow and bypasses review.
 
 Catalog breadth comes from the daily CI refresh, not from user runtime fetches.
+(Since 0.8.0 the server does GET the *pre-built* catalog that CI publishes — one
+static file, TTL-cached — which is still not a live fetch of upstream sources.)
 Do not add query-time upstream fetches to `find_skill` or `recommend_skills` to
 "make it just work" — silent runtime federation is the failure mode this
 decision exists to prevent.

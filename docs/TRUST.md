@@ -27,7 +27,7 @@ If anything here conflicts with code, the code wins — file a bug.
 | Catalog entry is **well-formed & resolvable** | Automated | 3 gates below (`scripts/test-adapter.mjs`) |
 | Catalog entry is **`verified: true`** | **Human audit only** | `handpicked/README.md` checklist; never a CI side effect |
 | Adapter-only PR **merges** | Automated *after* CI | `adapter-auto-merge.yml` — see "Auto-merge" |
-| Daily **catalog refresh PR merges** | Automated *after* CI | `catalog-refresh.yml` + `scripts/catalog-contract.test.mjs` — see "Auto-merge" |
+| Daily **catalog is published** (the `catalog` branch) | Automated *after* the contract | `catalog-refresh.yml` + `scripts/catalog-contract.test.mjs` — see "Catalog publishing" |
 | **Which files** an install writes | Automated, bounded | verified: exactly the audited list. Community: the skill's whole directory (≤80 files / 10 MiB, no symlinks/submodules) — see "Directory installs" |
 | Skill is **installed** to disk | **End user, explicitly** | `install_skill` asks first; `omakase-chef` SKILL.md forbids silent installs |
 | Install **target path** | Automated reject | `src/installer/code-skills.ts` — relative-only, no `..`, no absolute |
@@ -88,16 +88,17 @@ Adapters are **pure metadata producers** — they never run an install command. 
 package/URL they name is only ever fetched (a) during the resolvability gate and
 (b) when an end user approves an install.
 
-### Catalog refresh PRs
+### Catalog publishing
 
-The daily refresh PR (`chore/catalog-refresh`, changes only `catalog.json`) also
-auto-merges after `CI / build`. What stands between an upstream source and
-`main`:
+The daily refresh does not open a PR. It force-pushes one commit to the orphan
+`catalog` branch (`catalog.json` + the previous one as `catalog.prev.json`),
+which is the URL servers follow. No human reviews it. What stands between an
+upstream source and a user's catalog:
 
 - **At build** — dead `SKILL.md` URLs are pruned; entries a run did not return
   are kept rather than dropped (so a failing source cannot empty the catalog); a
   result >30% smaller than the previous catalog is refused.
-- **In CI** — [`scripts/catalog-contract.test.mjs`](../scripts/catalog-contract.test.mjs)
+- **Before publishing** — [`scripts/catalog-contract.test.mjs`](../scripts/catalog-contract.test.mjs)
   (offline): flat-slug unique ids, HTTPS sources, safe relative targets, a
   minimum size, and **`verified` entries must equal the `handpicked/` set
   exactly** — a refresh can never mint or drop a verified flag.
@@ -129,24 +130,23 @@ target path validated like any other. If the listing fails it installs
 
 ## Rollback
 
-A bad `catalog.json` refresh is restored from the last good ref:
+A bad published catalog is rolled back by republishing the previous one, which
+the `catalog` branch keeps beside the current one as `catalog.prev.json`:
 
 ```bash
-git switch -c rollback/catalog-refresh
-git checkout <known-good-ref> -- catalog.json
-npm run test:adapter -- --out adapter-smoke-report.json
+gh workflow run catalog-refresh.yml -f rollback=true
 ```
 
-Verify the rollback path without touching the working tree:
-
-```bash
-npm run verify:catalog-rollback
-```
+That skips the build and swaps the two files. Servers pick it up within their
+6-hour cache TTL. For anything older, each run's `catalog` artifact is kept for
+30 days: download it and run `scripts/publish-catalog.sh` with it. The next
+scheduled run rebuilds on top of whatever is published, so fix the cause (or
+disable the workflow) before it runs again.
 
 ## Privacy / outbound network
 
 No telemetry, no accounts. The only outbound calls are (a) catalog refresh — the
-server GETs the committed `catalog.json` from this repo's `main` at most once per
+server GETs the published `catalog.json` from this repo's `catalog` branch at most once per
 6 hours (no identifiers sent; `CLAUDE_OMAKASE_CATALOG_URL=off` disables it) — and
 (b) during an **approved** install: the skill's directory listing
 (`api.github.com`) and its file downloads. New endpoints require an
