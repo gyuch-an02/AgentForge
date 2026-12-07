@@ -198,12 +198,14 @@ test("doctor_skills: checks SKILL.md frontmatter description", async (t) => {
 
   const result = await doctor();
   assert.equal(result.total, 3);
-  assert.equal(result.healthy, 1);
-  assert.equal(result.issues, 2);
+  assert.equal(result.healthy, 3);
+  assert.equal(result.issues, 0);
 
   const byId = new Map(result.skills.map((s) => [s.id, s]));
   for (const c of cases) {
-    assert.equal(byId.get(c.id)?.skill_md_has_description, c.expectedHasDesc, c.id);
+    const skill = byId.get(c.id);
+    assert.equal(skill?.skill_md_has_description, c.expectedHasDesc, c.id);
+    assert.equal(Boolean(skill?.warnings?.length), !c.expectedHasDesc, c.id);
   }
 });
 
