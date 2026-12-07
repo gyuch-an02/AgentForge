@@ -278,7 +278,9 @@ export function extractRequirements(entry?: Partial<Entry> | null, skillMdConten
   }
 
   // 2. Check markdown section (## Prerequisites, ## Requirements)
-  const sectionMatch = skillMdContent.match(/^##\s+(?:Prerequisites|Requirements)\b[\s\S]*?(?=\n##\s+|$)/im);
+  // End at the next "## " heading or the true end of input — with the m flag a bare $ matched the
+  // first line end, so the section was always just its heading (the test never ran: see package.json).
+  const sectionMatch = skillMdContent.match(/^##\s+(?:Prerequisites|Requirements)\b[\s\S]*?(?=\n##\s|$(?![\s\S]))/im);
   if (sectionMatch) {
     const lines = sectionMatch[0].split(/\r?\n/);
     for (const line of lines) {

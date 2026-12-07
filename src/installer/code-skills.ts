@@ -167,15 +167,14 @@ SKILL.md content from the upstream source:
       const isExec = executable.has(file.target);
       if (isExec) chmodSync(target, 0o755);
 
-      // Lint every non-binary file (up to MAX_SKILL_FILE_BYTES) so a large padded
-      // script cannot bypass safety checks.
-      if (!isLikelyBinary(buf)) {
-        downloadedForLint.push({
-          path: file.target,
-          content: buf.toString("utf8"),
-          isExecutable: isExec,
-        });
-      }
+      // Lint EVERY file (up to MAX_SKILL_FILE_BYTES), NULs stripped: skipping
+      // "binary-looking" files let one \0 byte in a script hide curl|sh from
+      // the linter. Real binaries just produce no matches.
+      downloadedForLint.push({
+        path: file.target,
+        content: buf.toString("utf8").replace(/\0/g, ""),
+        isExecutable: isExec,
+      });
     }
 
     // Safety guardrail check
@@ -307,7 +306,3 @@ function safeTempPrefix(id: string): string {
   return id.replace(/[^a-zA-Z0-9._-]/g, "-").slice(0, 40) || "skill";
 }
 
-function isLikelyBinary(buf: Buffer): boolean {
-  const sample = buf.subarray(0, Math.min(buf.byteLength, 8192));
-  return sample.includes(0);
-}
