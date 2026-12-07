@@ -31,9 +31,15 @@ export function readStdin() {
   }
 }
 
-/** Directory all hook state lives in: ~/.claude/omakase-state. */
+/** Claude config root: CLAUDE_CONFIG_DIR if set, else ~/.claude. */
+export function claudeConfigDir() {
+  const custom = process.env["CLAUDE_CONFIG_DIR"]?.trim();
+  return custom ? custom : join(homedir(), ".claude");
+}
+
+/** Directory all hook state lives in: <CLAUDE_CONFIG_DIR>/omakase-state. */
 export function stateDir() {
-  return join(homedir(), ".claude", "omakase-state");
+  return join(claudeConfigDir(), "omakase-state");
 }
 
 /**
@@ -82,7 +88,7 @@ export function declinedIds() {
  * old check missed 37 of 58 skills on a real machine and re-offered them.
  */
 export function skillsDir() {
-  return process.env["CLAUDE_OMAKASE_SKILLS_DIR"] || join(homedir(), ".claude", "skills");
+  return process.env["CLAUDE_OMAKASE_SKILLS_DIR"] || join(claudeConfigDir(), "skills");
 }
 
 export function installedSkillNames() {
@@ -98,7 +104,7 @@ export function installedSkillNames() {
   // Skills that ship inside Claude Code plugins never touch ~/.claude/skills.
   // Without this the hook announced "NOT installed" for skills the user was
   // invoking by slash command (/impeccable, /frontend-design).
-  const plugins = loadJson(join(homedir(), ".claude", "plugins", "installed_plugins.json"), null);
+  const plugins = loadJson(join(claudeConfigDir(), "plugins", "installed_plugins.json"), null);
   for (const installs of Object.values(plugins?.plugins ?? {})) {
     for (const p of Array.isArray(installs) ? installs : []) {
       if (typeof p?.installPath !== "string") continue;

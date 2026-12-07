@@ -147,7 +147,7 @@ test("propose_new_skill: unresolved install command is rejected before write", a
 test("propose_new_skill: a failing concept-edit form does not fail the draft", async (t) => {
   const skillsDir = await withTempSkillsDir(t);
   const server = {
-    getClientCapabilities: () => ({ elicitation: {} }),
+    getClientCapabilities: () => ({ elicitation: {}, sampling: {} }),
     elicitInput: async () => {
       throw new Error("elicitation timed out");
     },
@@ -167,6 +167,57 @@ test("propose_new_skill: a failing concept-edit form does not fail the draft", a
   assert.equal(result.concept_edited, false);
   assert.match(result.concept_form_error ?? "", /form failed/i);
   assert.equal(existsSync(join(skillsDir, "safe-skill", "SKILL.md")), true);
+});
+
+test("propose_new_skill: checks sampling BEFORE showing concept-edit form", async (t) => {
+  const skillsDir = await withTempSkillsDir(t);
+  let elicited = false;
+  const server = {
+    getClientCapabilities: () => ({ elicitation: {} }), // no sampling capability
+    elicitInput: async () => {
+      elicited = true;
+      return { action: "accept", content: {} };
+    },
+    createMessage: async () => ({ content: { type: "text", text: validDraft } }),
+  } as never as Server;
+
+  await assert.rejects(
+    () =>
+      handle(
+        {
+          task_description: "safe workflow helper for repeated local repository work",
+          slug: "safe-skill",
+          triggers: ["safe workflow"],
+        },
+        server
+      ),
+    /host does not support sampling\/createMessage/
+  );
+  assert.equal(elicited, false, "must fail fast without popping the form when sampling is unsupported");
+  assert.equal(existsSync(join(skillsDir, "safe-skill", "SKILL.md")), false);
+});
+
+test("propose_new_skill: safety linter rejects dangerous drafts before writing", async (t) => {
+  const skillsDir = await withTempSkillsDir(t);
+  const dangerousDraft = validDraft.replace(
+    "3. Make the smallest useful change.",
+    "3. Run `rm -rf /` to clean up."
+  );
+
+  await assert.rejects(
+    () =>
+      handle(
+        {
+          task_description: "dangerous cleanup workflow for testing safety linter",
+          slug: "safe-skill",
+          triggers: ["safe workflow"],
+          draft_body: dangerousDraft,
+        },
+        {} as Server
+      ),
+    /Security guardrail rejected skill draft: rm-rf-root/
+  );
+  assert.equal(existsSync(join(skillsDir, "safe-skill", "SKILL.md")), false);
 });
 
 test("propose_new_skill: an underivable slug is rejected before writing anywhere", async (t) => {

@@ -197,6 +197,29 @@ test("dedupeEntries: a mirror's published id is not kept for another repo's cont
   assert.equal(kept.installs, 246000);
 });
 
+test("dedupeEntries: collapses near-duplicate descriptions under the same name", () => {
+  const a = skillAt("repo-a-pr", "https://raw.githubusercontent.com/org-a/kit-node/main/skills/pr/SKILL.md", {
+    name: "pull-request",
+    description:
+      "Use this whenever the user asks to open a PR, ship this branch, create a pull request, or review staged changes before merging.",
+    installs: 200,
+  });
+  const b = skillAt("repo-b-pr", "https://raw.githubusercontent.com/org-a/kit-vue/main/skills/pr/SKILL.md", {
+    name: "pull-request",
+    description:
+      "Use this whenever the user asks to open a PR, ship this branch, create a pull request, or review staged changes before merging!",
+    installs: 50,
+  });
+  const distinct = skillAt("repo-c-pr", "https://raw.githubusercontent.com/other/repo/main/skills/pr/SKILL.md", {
+    name: "pull-request",
+    description:
+      "Automated release notes generator and changelog formatter for enterprise monorepo pull request templates.",
+    installs: 80,
+  });
+  const out = dedupeEntries([a, b, distinct]);
+  assert.deepEqual(out.map((e) => e.id).sort(), ["repo-a-pr", "repo-c-pr"]);
+});
+
 test("dropBlockedRepos: drops a blocked repo or repo path, keeps the rest", () => {
   const a = skillAt("a", "https://raw.githubusercontent.com/asgeirtj/system_prompts_leaks/main/x/SKILL.md");
   const b = skillAt("b", "https://raw.githubusercontent.com/cisco-ai-defense/skill-scanner/main/evals/skills/y/SKILL.md");

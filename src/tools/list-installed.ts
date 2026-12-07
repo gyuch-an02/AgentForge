@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, readdirSync, readFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { z } from "zod";
 import { claudeCodeSkillsDir, installedRecordsDir } from "../paths.js";
@@ -35,8 +35,8 @@ export async function handle() {
     installed_count: installedCount,
     next_step:
       installedCount === 0
-        ? `No skills installed. This is a first session — ask the user ONE question about the work they do most, then call recommend_skills with that as context and serve the single best starter-pack skill.`
-        : `The user already has ${installedCount} skill(s). Call recommend_skills with NO context to check for a starter-pack gap; if mode is "starter-pack-gap", offer the one missing staple. Otherwise stay quiet until a workflow trigger fires.`,
+        ? `No skills installed. This is a first session — if the user asked for a specific task, call recommend_skills with that as context; otherwise call recommend_skills with NO context to present the starter pack.`
+        : `The user already has ${installedCount} skill(s). Call recommend_skills with NO context to check for a starter-pack gap; if mode is "starter-pack-gap", offer the missing staples. Otherwise stay quiet until a workflow trigger fires.`,
   };
 }
 
@@ -59,11 +59,21 @@ function readReceipts(): InstalledRecord[] {
   return out.sort((a, b) => a.id.localeCompare(b.id));
 }
 
+function isDirOrSymlinkDir(root: string, entry: { name: string; isDirectory(): boolean; isSymbolicLink(): boolean }): boolean {
+  if (entry.isDirectory()) return true;
+  if (!entry.isSymbolicLink()) return false;
+  try {
+    return statSync(join(root, entry.name)).isDirectory();
+  } catch {
+    return false;
+  }
+}
+
 function readSkillsDir(): string[] {
   const dir = claudeCodeSkillsDir();
   if (!existsSync(dir)) return [];
   return readdirSync(dir, { withFileTypes: true })
-    .filter((e) => e.isDirectory())
+    .filter((e) => isDirOrSymlinkDir(dir, e))
     .map((e) => e.name)
     .filter((id) => !id.startsWith("."))
     .filter((id) => !isInternalSkillId(id))

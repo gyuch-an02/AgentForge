@@ -9,6 +9,20 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## [Unreleased]
 
+## [0.9.2] — 2026-12-08
+
+### Fixed
+- **First-time `recommend_skills` now honors an explicit `context`.** When a first-time user asks for a concrete task, `recommend_skills` searches the catalog (`profile-search`) instead of forcing the starter pack; starter-pack onboarding fires only when `context` is omitted or blank.
+- **Stopwords `keep` and `weekly` no longer hijack search.** Added both to `STOPWORDS` and `PROACTIVE_IGNORE` (verified zero regression on 385-session `eval-suggest` replay: `59 → 59` nudges, `1.48%`), preventing conversational prompts like *"I keep doing X weekly"* from pulling in Google Keep (`gws-keep`) or weekly-digest skills.
+- **Symlinked skills and `CLAUDE_CONFIG_DIR` are now respected everywhere.** `list_installed_skills` and `doctor_skills` follow directory symlinks (`npx skills add`, etc.) via `statSync`, and both `src/paths.ts` and `hooks/_shared.mjs` honor `CLAUDE_CONFIG_DIR` for skills, hook state, and plugin discovery.
+- **TUI surfaces install and update warnings.** `tryOp` now preserves `warning` and `setup_hints` so `runTui` prints safety notes and prerequisite setup commands instead of hiding them.
+- **`propose_new_skill` checks sampling before popping the concept form and lints drafts before writing.** Hosts without `sampling` fail fast without asking the user to fill out the form first, and generated/`draft_body` drafts run through `lintFiles()` before touching disk. Also closed a trailing-backtick boundary gap in `RM_RF_HOME_OR_ROOT_RE` (inline markdown `` `rm -rf /` ``).
+- **Near-duplicate catalog dedupe.** `dedupeEntries` adds a conservative 3rd pass (punctuation-normalized description + Jaccard ≥ 0.85 over ≥ 8 tokens within the same skill name) to collapse mirror/fork copies.
+- **Small fixes:** `doctor_skills` and `list_installed_skills` now validate inputs via `.parse(args)` in `src/server.ts`; `src/catalog/cache.ts` caches the parsed & sanitized catalog in memory keyed by `(path, mtimeMs, size)`; `SessionStart` onboarding now counts against the shared nudge budget (`nudgeAllowed` / `recordNudge`).
+
+### Added
+- **Targeted re-enrichment (`--ids` / `enrich_ids`).** `scripts/enrich-catalog.mjs` accepts `--ids id1,id2` to force re-enrichment of specific catalog entries (e.g. `anthropics-skills-pptx,anthropics-skills-xlsx`), exposed as a `workflow_dispatch` `enrich_ids` input in `.github/workflows/catalog-refresh.yml`.
+
 ## [0.9.1] — 2026-12-07
 
 ### Fixed

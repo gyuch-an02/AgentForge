@@ -10,19 +10,32 @@ export interface OpResult {
   id: string;
   ok: boolean;
   error?: string;
+  warning?: string;
+  setupHints?: string[];
 }
 
 // Run a single per-skill operation (update/remove) without ever throwing, so
 // one failing skill — a network error mid-update, a permission error on
 // remove — can't abort the batch or crash the whole interactive session. The
-// caller reports the result and moves on to the next skill.
+// caller reports the result (including any install/update warning or setup hints)
+// and moves on to the next skill.
 export async function tryOp(
   id: string,
   op: (id: string) => Promise<unknown>
 ): Promise<OpResult> {
   try {
-    await op(id);
-    return { id, ok: true };
+    const res = (await op(id)) as { warning?: unknown; setup_hints?: unknown } | null | undefined;
+    const warning = typeof res?.warning === "string" && res.warning.trim() ? res.warning : undefined;
+    const setupHints =
+      Array.isArray(res?.setup_hints) && res.setup_hints.length > 0
+        ? res.setup_hints.filter((h): h is string => typeof h === "string" && h.trim().length > 0)
+        : undefined;
+    return {
+      id,
+      ok: true,
+      ...(warning ? { warning } : {}),
+      ...(setupHints && setupHints.length > 0 ? { setupHints } : {}),
+    };
   } catch (e) {
     return { id, ok: false, error: e instanceof Error ? e.message : String(e) };
   }
@@ -142,7 +155,15 @@ export async function runTui(): Promise<void> {
           const r = await tryOp(id, (x) =>
             installSkill.handle({ id: x, force: false, inputs: {} })
           );
-          spin.stop(r.ok ? `Installed ${id}` : `⚠️  ${id}: ${r.error}`);
+          spin.stop(
+            r.ok
+              ? r.warning
+                ? `Installed ${id} (with warnings)`
+                : `Installed ${id}`
+              : `⚠️  ${id}: ${r.error}`
+          );
+          if (r.warning) p.log.warn(`${id}: ${r.warning}`);
+          if (r.setupHints?.length) p.log.info(`Setup (${id}): ${r.setupHints.join("; ")}`);
           if (!r.ok) failures.push(r);
         }
         if (failures.length > 0) {
@@ -179,7 +200,14 @@ export async function runTui(): Promise<void> {
         for (const id of picks as string[]) {
           spin.start(`Updating ${id}…`);
           const r = await tryOp(id, (x) => updateSkill.handle({ id: x }));
-          spin.stop(r.ok ? `Updated ${id}` : `⚠️  ${id}: ${r.error}`);
+          spin.stop(
+            r.ok
+              ? r.warning
+                ? `Updated ${id} (with warnings)`
+                : `Updated ${id}`
+              : `⚠️  ${id}: ${r.error}`
+          );
+          if (r.warning) p.log.warn(`${id}: ${r.warning}`);
           if (!r.ok) failures.push(r);
         }
         if (failures.length > 0) {

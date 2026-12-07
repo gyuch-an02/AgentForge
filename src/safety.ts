@@ -131,7 +131,7 @@ function isCredentialExfiltration(line: string): boolean {
 
 // rm -r/-f in any flag spelling, aimed at /, ~ or $HOME (optionally quoted).
 const RM_RF_HOME_OR_ROOT_RE =
-  /\brm\s+(?:(?:-[a-z]*r[a-z]*f[a-z]*|-[a-z]*f[a-z]*r[a-z]*|(?:-r|-R|--recursive)\s+(?:-f|--force)|(?:-f|--force)\s+(?:-r|-R|--recursive))\s+)(?:--no-preserve-root\s+)?["']?(?:\/|~\/?|\$\{?HOME\}?\/?)["']?(?:\s|$|\*|;|&|\|)/i;
+  /\brm\s+(?:(?:-[a-z]*r[a-z]*f[a-z]*|-[a-z]*f[a-z]*r[a-z]*|(?:-r|-R|--recursive)\s+(?:-f|--force)|(?:-f|--force)\s+(?:-r|-R|--recursive))\s+)(?:--no-preserve-root\s+)?["']?(?:\/|~\/?|\$\{?HOME\}?\/?)["']?(?:\s|$|\*|;|&|\||`|\))/i;
 const NO_PRESERVE_ROOT_RE = /\brm\b[^\n;|]*--no-preserve-root/i;
 
 // What a downloaded script may be piped into: a shell (optionally via sudo) or an interpreter.
