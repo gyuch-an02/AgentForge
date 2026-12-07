@@ -3,7 +3,13 @@ import assert from "node:assert/strict";
 import { mkdtemp, readdir, readFile, rm } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
+import { readFileSync } from "node:fs";
 import { load } from "./cache.js";
+import { bundledCatalogPath } from "../paths.js";
+
+// A remote must look like a real catalog (not empty, not gutted vs bundled).
+const fullEntries = () =>
+  (JSON.parse(readFileSync(bundledCatalogPath(), "utf8")) as { entries: unknown[] }).entries;
 
 test("load: malformed remote catalog (no entries array) falls back instead of crashing", async () => {
   const cacheDir = await mkdtemp(join(tmpdir(), "omakase-cache-"));
@@ -115,7 +121,7 @@ test("load: valid remote catalog writes cache atomically without leaving temp fi
       JSON.stringify({
         version: 1,
         generated_at: "2026-06-04T00:00:00.000Z",
-        entries: [],
+        entries: fullEntries(),
       }),
       { status: 200, headers: { "content-type": "application/json" } }
     );
@@ -151,7 +157,7 @@ test("load: a fresh cache is served without touching the remote; 'off' disables 
   globalThis.fetch = async () => {
     fetches++;
     return new Response(
-      JSON.stringify({ version: 1, generated_at: "2026-12-01T00:00:00.000Z", entries: [] }),
+      JSON.stringify({ version: 1, generated_at: "2026-12-01T00:00:00.000Z", entries: fullEntries() }),
       { status: 200 }
     );
   };
@@ -168,6 +174,39 @@ test("load: a fresh cache is served without touching the remote; 'off' disables 
     assert.equal(fetches, 1, "'off' never fetches");
   } finally {
     globalThis.fetch = originalFetch;
+    if (originalCache === undefined) delete process.env["XDG_CACHE_HOME"];
+    else process.env["XDG_CACHE_HOME"] = originalCache;
+    if (originalRemote === undefined) delete process.env["CLAUDE_OMAKASE_CATALOG_URL"];
+    else process.env["CLAUDE_OMAKASE_CATALOG_URL"] = originalRemote;
+    await rm(cacheDir, { recursive: true, force: true });
+  }
+});
+
+test("load: an empty or gutted remote is refused, and junk entries are dropped", async () => {
+  const cacheDir = await mkdtemp(join(tmpdir(), "omakase-cache-"));
+  const originalCache = process.env["XDG_CACHE_HOME"];
+  const originalRemote = process.env["CLAUDE_OMAKASE_CATALOG_URL"];
+  const originalFetch = globalThis.fetch;
+  const originalError = console.error;
+  console.error = () => {};
+  process.env["XDG_CACHE_HOME"] = cacheDir;
+  process.env["CLAUDE_OMAKASE_CATALOG_URL"] = "https://example.invalid/catalog.json";
+  const serve = (entries: unknown[]) => {
+    globalThis.fetch = async () =>
+      new Response(JSON.stringify({ version: 1, generated_at: "2099-01-01T00:00:00.000Z", entries }), { status: 200 });
+  };
+  try {
+    serve([]);
+    assert.notEqual((await load()).generated_at, "2099-01-01T00:00:00.000Z", "empty remote not served");
+
+    await rm(join(cacheDir, "claude-omakase"), { recursive: true, force: true });
+    serve([null, ...fullEntries()]);
+    const c = await load();
+    assert.equal(c.generated_at, "2099-01-01T00:00:00.000Z");
+    assert.ok(c.entries.every((e) => e && typeof e.id === "string"), "null entry dropped");
+  } finally {
+    globalThis.fetch = originalFetch;
+    console.error = originalError;
     if (originalCache === undefined) delete process.env["XDG_CACHE_HOME"];
     else process.env["XDG_CACHE_HOME"] = originalCache;
     if (originalRemote === undefined) delete process.env["CLAUDE_OMAKASE_CATALOG_URL"];

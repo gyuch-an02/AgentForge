@@ -220,9 +220,24 @@ export function parseFrontmatter(body: string): string {
 }
 
 export function readFrontmatterScalar(frontmatter: string, key: string): string | null {
-  const match = frontmatter.match(new RegExp(`^${escapeRegExp(key)}:\\s*(.+?)\\s*$`, "m"));
+  const match = frontmatter.match(new RegExp(`^${escapeRegExp(key)}:[ \\t]*(.+?)[ \\t]*$`, "m"));
   if (!match?.[1]) return null;
-  return stripYamlQuotes(match[1].trim());
+  const value = match[1].trim();
+  // YAML block scalar (`description: |` / `>-` …): the text is the indented
+  // lines that follow. Reading the indicator itself gave 327 entries a
+  // description of "|" or ">".
+  if (/^[|>][+-]?\d*$/.test(value)) {
+    const after = frontmatter.slice((match.index ?? 0) + match[0].length).split(/\r?\n/).slice(1);
+    const body: string[] = [];
+    for (const line of after) {
+      if (line.trim() === "") { body.push(""); continue; }
+      if (!/^[ \t]/.test(line)) break;
+      body.push(line.trim());
+    }
+    const text = body.join(" ").replace(/\s+/g, " ").trim();
+    return text || null;
+  }
+  return stripYamlQuotes(value);
 }
 
 function readFrontmatterList(frontmatter: string, key: string): string[] {

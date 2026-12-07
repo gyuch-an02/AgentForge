@@ -25,6 +25,7 @@ import {
   carryOverEnrichment,
   retainPrevious,
   dedupeEntries,
+  dropBlockedRepos,
   repoPathKey,
 } from "./catalog-merge.mjs";
 import { loadDotEnv } from "./enrich-catalog.mjs";
@@ -89,8 +90,11 @@ if (failedAdapters.length > 0) {
 }
 const enriched = carryOverEnrichment(previousEntries, withCarried);
 const starred = await fillRepoStars(enriched);
-const entries = dedupeEntries(starred, new Set((previousEntries ?? []).map((e) => e.id)));
-console.log(`Deduped mirrors/duplicates: ${starred.length} → ${entries.length}`);
+const deduped = dedupeEntries(starred, new Set((previousEntries ?? []).map((e) => e.id)));
+console.log(`Deduped mirrors/duplicates: ${starred.length} → ${deduped.length}`);
+const blockedRepos = JSON.parse(await readFile(new URL("./blocked-repos.json", import.meta.url), "utf8")).repos;
+const entries = dropBlockedRepos(deduped, blockedRepos);
+console.log(`Dropped blocked repos: ${deduped.length} → ${entries.length}`);
 
 let finalEntries = entries;
 if (probe) {

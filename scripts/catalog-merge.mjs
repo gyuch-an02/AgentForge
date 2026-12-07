@@ -72,22 +72,30 @@ function better(a, b) {
   return a.id.localeCompare(b.id) <= 0 ? a : b;
 }
 
+const repoOf = (e) => repoPathKey(e.install?.skill_files?.[0]?.source)?.split("/").slice(0, 2).join("/") ?? null;
+
 function absorb(winner, loser, previousIds) {
   const out = { ...winner };
+  const sameRepo = repoOf(winner) !== null && repoOf(winner) === repoOf(loser);
   // Receipts and the "never recommend" list are keyed by id. When the copy we
   // keep is new but the copy it replaces is one users may already have, keep
-  // serving it under the id they know. (Verified ids are never rewritten.)
-  if (!winner.verified && previousIds?.has(loser.id) && !previousIds.has(winner.id)) {
+  // serving it under the id they know — but ONLY for the same repo. Across
+  // repos (a mirror vs its original) that put one repo's code under another
+  // repo's id: "eigent-ai-…-pdf" installed Anthropic's pdf skill, and
+  // "figma-mcp-server-guide-…" ids fetched from opencode. (Verified ids are
+  // never rewritten.)
+  if (sameRepo && !winner.verified && previousIds?.has(loser.id) && !previousIds.has(winner.id)) {
     out.id = loser.id;
   }
   const union = (x, y) => [...new Set([...(x ?? []), ...(y ?? [])])];
   out.tags = union(winner.tags, loser.tags);
   const terms = union(winner.search_terms, loser.search_terms);
   if (terms.length > 0) out.search_terms = terms;
-  for (const k of ["stars", "installs"]) {
-    const v = Math.max(winner[k] ?? 0, loser[k] ?? 0);
-    if (v > 0) out[k] = v;
-  }
+  // installs are per-skill: a mirror's installs are installs of this skill.
+  // stars are per-repo: never paint another repo's stars onto the winner.
+  const installs = Math.max(winner.installs ?? 0, loser.installs ?? 0);
+  if (installs > 0) out.installs = installs;
+  if (sameRepo && (loser.stars ?? 0) > (winner.stars ?? 0)) out.stars = loser.stars;
   if (!out.category && loser.category) out.category = loser.category;
   return out;
 }
@@ -157,5 +165,19 @@ export function carryOverEnrichment(previousEntries, entries) {
     if (Array.isArray(e.search_terms) && e.search_terms.length > 0) return e;
     const terms = prevTerms.get(e.id);
     return terms ? { ...e, search_terms: terms } : e;
+  });
+}
+
+/**
+ * Drop every entry whose skill files come from a blocked repo or repo path
+ * (handpicked/blocked-repos.json: "owner/repo" or "owner/repo/sub/dir"):
+ * leaked vendor prompts, scanner test fixtures, …
+ */
+export function dropBlockedRepos(entries, blocked) {
+  const prefixes = (blocked ?? []).map((r) => String(r).toLowerCase().replace(/\/+$/, ""));
+  if (prefixes.length === 0) return entries;
+  return entries.filter((e) => {
+    const key = repoPathKey(e.install?.skill_files?.[0]?.source);
+    return !(key && prefixes.some((p) => key === p || key.startsWith(p + "/")));
   });
 }

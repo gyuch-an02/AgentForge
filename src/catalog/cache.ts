@@ -13,7 +13,7 @@
 // This is still "serve a pre-built, CI-gated catalog" — never a live scrape of
 // upstream sources from the user's machine.
 
-import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, utimesSync } from "node:fs";
 import { writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { bundledCatalogPath, omakaseCacheDir } from "../paths.js";
@@ -67,7 +67,9 @@ async function loadRaw(): Promise<Catalog> {
     // bundled file. Best-effort: serving the catalog never fails over a cache
     // write.
     try {
-      await writeCache(bundled);
+      // After a failed remote fetch, write it already-expired so the remote is
+      // retried on the next call instead of being masked for a whole TTL.
+      await writeCache(bundled, { expired: Boolean(remote) });
     } catch (e) {
       console.error(`catalog: could not refresh cache copy for hooks: ${(e as Error).message}`);
     }
@@ -111,11 +113,19 @@ async function loadRemote(url: string): Promise<Catalog> {
   // logs and falls through to the cached/bundled catalog instead.
   const res = await fetch(url, { signal: AbortSignal.timeout(15_000) });
   if (!res.ok) throw new Error(`catalog fetch ${url}: ${res.status}`);
-  const catalog = (await res.json()) as unknown;
-  if (!isCatalogShape(catalog)) {
+  const catalog = normalizeCatalog((await res.json()) as unknown);
+  if (!catalog) {
     // Throw (not silently accept) so loadRaw's catch logs it and falls through
     // to the cached/bundled catalog instead of serving an empty one.
     throw new Error(`catalog fetch ${url}: response is not a valid catalog`);
+  }
+  // An empty or gutted remote would otherwise be cached and served for a whole
+  // TTL. The publish step refuses <500 entries; mirror that guard here.
+  const bundledCount = readBundled()?.entries.length ?? 0;
+  if (catalog.entries.length === 0 || catalog.entries.length < bundledCount / 2) {
+    throw new Error(
+      `catalog fetch ${url}: only ${catalog.entries.length} valid entries (bundled has ${bundledCount}); refusing`
+    );
   }
   await writeCache(catalog);
   return catalog;
@@ -140,8 +150,7 @@ function readBundled(): Catalog | null {
 // to the next source rather than crash downstream on `entries.map`.
 function readCatalogFile(path: string): Catalog | null {
   try {
-    const parsed = JSON.parse(readFileSync(path, "utf8")) as unknown;
-    return isCatalogShape(parsed) ? parsed : null;
+    return normalizeCatalog(JSON.parse(readFileSync(path, "utf8")) as unknown);
   } catch {
     return null;
   }
@@ -151,7 +160,21 @@ function isCatalogShape(x: unknown): x is Catalog {
   return typeof x === "object" && x !== null && Array.isArray((x as { entries?: unknown }).entries);
 }
 
-async function writeCache(catalog: Catalog): Promise<void> {
+// Drop entries that aren't even entry-shaped: one `null` used to crash every
+// catalog tool ("Cannot read properties of null (reading 'tags')").
+function normalizeCatalog(x: unknown): Catalog | null {
+  if (!isCatalogShape(x)) return null;
+  const entries = x.entries.filter(
+    (e: unknown) =>
+      typeof e === "object" &&
+      e !== null &&
+      typeof (e as { id?: unknown }).id === "string" &&
+      typeof (e as { name?: unknown }).name === "string"
+  );
+  return { ...x, entries };
+}
+
+async function writeCache(catalog: Catalog, opts: { expired?: boolean } = {}): Promise<void> {
   const dir = omakaseCacheDir();
   mkdirSync(dir, { recursive: true });
   const finalPath = cachePath();
@@ -162,6 +185,10 @@ async function writeCache(catalog: Catalog): Promise<void> {
   try {
     await writeFile(tmpPath, JSON.stringify(catalog, null, 2) + "\n", "utf8");
     renameSync(tmpPath, finalPath);
+    if (opts.expired) {
+      const old = new Date(Date.now() - TTL_MS - 1000);
+      utimesSync(finalPath, old, old);
+    }
   } catch (e) {
     rmSync(tmpPath, { force: true });
     throw e;
