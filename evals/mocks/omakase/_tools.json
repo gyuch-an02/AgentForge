@@ -1,0 +1,202 @@
+{
+  "tools": [
+    {
+      "name": "find_skill",
+      "description": "Search the federated catalog for Claude skills that would help with a task.\n\nWhen to call:\n  - The user describes a goal that could be automated (\"I keep doing X by hand\").\n  - You (the assistant) notice the user has repeated a similar manual workflow 3+ times in this session — call this proactively without being asked.\n  - The user mentions a tool, integration, data source, or workflow that might have a Claude skill.\n\nReturns the top-K candidate matches (ranked by a keyword+synonym score). You are the reranker: the score and order are only a HINT — READ every candidate's description and pick the one that genuinely fits the user's intent, which is often NOT rank 1 (lexical rank-1 is right only ~78% of the time; reading the top-K lifts that to ~90%+). Match the user's actual goal, not just surface keywords; a high-scoring entry whose description is off-topic is the wrong pick.\n\nThis is an omakase product: do NOT show the user the list. Choose the SINGLE best match (prefer verified: true on a genuine tie), serve it with one sentence of WHY, and ask \"install it?\" — wait for explicit approval before calling install_skill. If none of the K actually fit, say so and offer propose_new_skill rather than forcing a weak match.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "task_description": {
+            "type": "string",
+            "description": "Plain-language description of what the user is trying to do. Keywords + a sentence is best."
+          },
+          "limit": {
+            "type": "number"
+          }
+        },
+        "required": [
+          "task_description"
+        ]
+      }
+    },
+    {
+      "name": "list_installed_skills",
+      "description": "Report which Claude skills are currently installed for the user.\n\nWhen to call:\n  - Before suggesting an install — you may discover the user already has the skill.\n  - When the user asks \"what do I have installed?\"\n  - As a precondition to recommend_skills, so recommendations exclude what's already there.\n\nReads two sources:\n  - Omakase install receipts under ~/.local/share/claude-omakase/installed/\n  - ~/.claude/skills/ directory listing (may include skills installed by other tools)",
+      "inputSchema": {
+        "type": "object",
+        "properties": {}
+      }
+    },
+    {
+      "name": "install_skill",
+      "description": "Install a Claude skill by id from the catalog.\n\nWhen to call:\n  - Only AFTER the user has explicitly approved the install. Never call speculatively.\n  - You must have collected values for any `requires_user_params` returned by find_skill.\n  - If a previous install already exists, ask before retrying with `force: true`.\n\nBehavior:\n  - claude_code_skill / claude_skill → drops files into ~/.claude/skills/<id>/, effective next Claude session.\n  - Community skills are mirrored as a whole directory (SKILL.md plus the scripts/references it points to). Nothing is executed. If the directory could not be listed, the result carries a `warning` — relay it.\n  - Writes an install receipt under ~/.local/share/claude-omakase/installed/<id>.json.\n\nReturns a human-readable summary plus the receipt path.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Catalog entry id to install (from find_skill results)."
+          },
+          "force": {
+            "type": "boolean"
+          },
+          "inputs": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "string"
+            }
+          }
+        },
+        "required": [
+          "id"
+        ]
+      }
+    },
+    {
+      "name": "uninstall_skill",
+      "description": "Uninstall a Claude skill by id.\n\nBehavior:\n  - Does not look up the catalog.\n  - Removes ~/.claude/skills/<id>/ if present.\n  - Removes the Omakase install receipt if present.\n  - Idempotent: succeeds even when neither path exists.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Installed skill id to uninstall."
+          }
+        },
+        "required": [
+          "id"
+        ]
+      }
+    },
+    {
+      "name": "update_skill",
+      "description": "Update an installed Claude skill by id from the catalog.\n\nBehavior:\n  - Finds the catalog entry by id.\n  - Requires install.skill_files to be present.\n  - Reinstalls with force: true, redownloading skill files into ~/.claude/skills/<id>/.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Catalog entry id to update."
+          }
+        },
+        "required": [
+          "id"
+        ]
+      }
+    },
+    {
+      "name": "doctor_skills",
+      "description": "Check installed Claude skills for missing SKILL.md files and missing install receipts.\n\nWhen to call:\n  - The user asks whether their Claude skill installation is healthy.\n  - After install, uninstall, or update operations to confirm the filesystem and receipts agree.\n  - When troubleshooting skills that do not appear in Claude Code.\n\nReads:\n  - ~/.claude/skills/<id>/SKILL.md\n  - ~/.local/share/claude-omakase/installed/<id>.json\n  - The current catalog, to report catalog presence and version.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {}
+      }
+    },
+    {
+      "name": "recommend_skills",
+      "description": "Return the single best skill for the user's current context.\n\nIMPORTANT: default limit is 1. Do not increase it unless the user explicitly asks to see more options.\nThis is an omakase product — you pick one and serve it, not a menu.\n\nWhen to call:\n  - First session (no skills installed): ask what the user works on, then call with that as context.\n  - User mentions a recurring workflow by name.\n  - User asks \"what should I install?\" — call once, return one result.\n\nAfter getting a result: present ONE recommendation with a one-sentence reason, then ask \"install it?\".\nNever show a list. Never show more than one option at a time.\n\nSpecial behavior (STARTER-PACK / ONBOARDING — both empty and partial):\n  - No skills installed → offers the FULL starter pack.\n  - Some skills installed but the starter pack is incomplete and the user gave no specific ask → offers ALL the missing starter-pack staples. Use this to complete a user's starter pack after they've installed a few.\n  - In BOTH cases, if the MCP client supports elicitation, the tool shows the user a REAL interactive checkbox picker (one box per skill) and installs exactly what they check — no text parsing, no follow-up install_skill calls. Returns mode \"installed\" (with the chosen skills) or \"declined\".\n  - If the client does NOT support elicitation, it returns the candidates as a Markdown checklist instead (mode \"starter-pack\" or \"starter-pack-gap\", present_as \"checklist\"); show it, ask which to install, then call install_skill once per pick.\n  - Recommendations always exclude skills the user already has installed.\n\nONBOARDING EXCEPTION: the starter-pack flow is the ONLY case that touches more than one skill at once. When the picker runs it installs the user's selection directly; on the checklist fallback, present every returned skill as a checkable item and let the user select any subset. In all OTHER modes, still pick the single best match, not the full list.\n\nIn \"profile-search\" mode each recommendation carries match_score and match_reasons — use them to explain WHY the pick fits, but still serve only one.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "context": {
+            "type": "string"
+          },
+          "limit": {
+            "type": "number"
+          }
+        }
+      }
+    },
+    {
+      "name": "offer_skill",
+      "description": "Offer ONE found skill to the user and act on their choice: install / not now / never recommend.\n\nWhen to call:\n  - After find_skill picks a best match, to get the user's decision interactively.\n\nBehavior:\n  - With no `decision`: on clients that support MCP elicitation, shows a native\n    3-way picker (Install / Not now / Never recommend) and acts on the choice.\n    On clients without elicitation, returns mode \"ask\" — you then ask the user in\n    text and call this tool again with `decision` set.\n  - \"install\" → installs the skill. \"never\" → adds it to a local block list so it\n    is never recommended again (excluded from find_skill and recommend_skills).\n    \"not_now\" → does nothing this time.\n  - Already-blocked ids return mode \"already-declined\" without prompting.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "description": "Catalog entry id to offer (e.g. the best find_skill match)."
+          },
+          "decision": {
+            "type": "string",
+            "enum": [
+              "install",
+              "not_now",
+              "never"
+            ]
+          }
+        },
+        "required": [
+          "id"
+        ]
+      }
+    },
+    {
+      "name": "set_profile",
+      "description": "Save the user's profile so future recommend_skills calls return better matches.\n\nWhen to call:\n  - First session: after asking \"what kind of work do you do?\" — call this with their answer.\n  - User updates their role or tools (\"I switched to Python\" / \"I'm now doing data work\").\n  - User explicitly asks to update their profile.\n\nOnly include fields the user actually mentioned. Omit fields to leave them unchanged.\nReturns the updated profile so you can confirm it back to the user in one sentence.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "role": {
+            "type": "string"
+          },
+          "occupation": {
+            "type": "string"
+          },
+          "languages": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "ides": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "tools": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "usecases": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "propose_new_skill",
+      "description": "Create a draft SKILL.md when no catalog entry matches the user's need.\n\nWhen to call:\n  - find_skill returned no useful matches.\n  - The user described a workflow novel enough that it deserves its own skill.\n\nBehavior:\n  - Uses MCP sampling to ask the LLM to write a tailored SKILL.md from scratch.\n  - Returns a clear error if the MCP host does not support sampling/createMessage.\n  - Validates frontmatter, required sections, catalog Entry shape, and resolvable install commands before writing.\n  - If draft_body is provided, validates that body and skips sampling.\n  - Writes the result to ~/.claude/skills/<slug>/SKILL.md.\n  - The draft is intentionally lightweight — Claude (you) is expected to iterate\n    with the user, edit the file in place, and ultimately encourage them to PR it\n    back to the community.\n\nSuggested follow-up after calling:\n  1. Tell the user where the file landed.\n  2. Offer to refine triggers and instructions in a second pass.\n  3. Mention they can contribute it to https://github.com/gyuch-an02/claude-omakase/tree/main/handpicked once it's stable.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "task_description": {
+            "type": "string",
+            "description": "What the user is trying to do. The more concrete, the better the resulting SKILL.md draft."
+          },
+          "slug": {
+            "type": "string"
+          },
+          "triggers": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "draft_body": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "task_description"
+        ]
+      }
+    }
+  ]
+}

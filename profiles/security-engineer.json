@@ -1,0 +1,35 @@
+{
+  "role": "security-engineer",
+  "match": [
+    "security",
+    "appsec",
+    "pentest",
+    "vulnerability",
+    "threat model",
+    "devsecops",
+    "infosec",
+    "security engineer"
+  ],
+  "recommend": [
+    "addyosmani-agent-skills-security-and-hardening",
+    "adolfousier-opencrabs-src-docs-reference-templates-skills-security-audit-skill-md",
+    "affaan-m-ecc-django-security"
+  ],
+  "evidence": [
+    {
+      "match": ["security", "appsec", "security engineer", "devsecops"],
+      "source": "https://owasp.org/www-project-top-ten/",
+      "note": "OWASP Top 10 defines the core application security and secure-coding practices targeted by security and AppSec engineers."
+    },
+    {
+      "match": ["pentest", "vulnerability", "infosec"],
+      "source": "https://owasp.org/www-project-web-security-testing-guide/",
+      "note": "OWASP Web Security Testing Guide documents penetration testing and vulnerability assessment workflows."
+    },
+    {
+      "match": ["threat model"],
+      "source": "https://owasp.org/www-community/Threat_Modeling",
+      "note": "OWASP Threat Modeling describes structured threat identification and mitigation during design and security review."
+    }
+  ]
+}
