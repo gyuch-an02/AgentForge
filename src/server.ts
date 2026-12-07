@@ -53,7 +53,7 @@ export function packageVersion(): string {
 }
 
 async function main(): Promise<void> {
-  // The catalog is refreshed daily on main; follow it (cached, at most one GET
+  // The catalog is republished daily on the catalog branch; follow it (cached, at most one GET
   // per TTL) so users never have to reinstall to see new skills. Opt out with
   // CLAUDE_OMAKASE_CATALOG_URL=off. Set here, not in the loader, so library
   // callers and tests stay offline unless they ask for a remote.

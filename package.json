@@ -1,6 +1,6 @@
 {
   "name": "claude-omakase",
-  "version": "0.8.0",
+  "version": "0.8.1",
   "description": "Skill Suggester MCP for Claude — proactive omakase-style skill discovery, installation, and generation.",
   "license": "MIT",
   "type": "module",
@@ -35,7 +35,6 @@
     "lint": "eslint src scripts hooks",
     "test": "node --test --import tsx --test-reporter=spec src/**/*.test.ts scripts/*.test.mjs hooks/*.test.mjs",
     "typecheck": "tsc --noEmit",
-    "verify:catalog-rollback": "node scripts/verify-catalog-rollback.mjs",
     "web:server:dev": "node --import tsx/esm --no-warnings src/web-server.ts",
     "web:dev": "concurrently -n api,ui -c blue,green \"npm run web:server:dev\" \"npm --prefix web run dev\"",
     "web:build": "npm run build && npm --prefix web run build",
@@ -43,7 +42,7 @@
     "web:install": "npm --prefix web install"
   },
   "dependencies": {
-    "@clack/prompts": "^1.5.0",
+    "@clack/prompts": "^1.9.0",
     "@modelcontextprotocol/sdk": "^1.0.4",
     "cors": "^2.8.6",
     "express": "^5.2.1",
@@ -54,11 +53,11 @@
     "@types/cors": "^2.8.19",
     "@types/express": "^5.0.6",
     "@types/node": "^22.10.2",
-    "concurrently": "^9.2.1",
+    "concurrently": "^9.2.5",
     "eslint": "^9.17.0",
     "tsx": "^4.19.2",
     "typescript": "^5.7.2",
-    "typescript-eslint": "^8.60.0"
+    "typescript-eslint": "^8.74.0"
   },
   "engines": {
     "node": ">=20"
