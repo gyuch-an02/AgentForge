@@ -19,6 +19,8 @@ function main() {
   } catch {
     process.exit(0);
   }
+  // `null` / a bare number is valid JSON but not a hook payload.
+  if (!input || typeof input !== "object") process.exit(0);
 
   const decision = evaluateSessionStart({
     source: String(input.source || "startup"),

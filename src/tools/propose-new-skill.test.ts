@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { existsSync } from "node:fs";
-import { mkdtemp, rm } from "node:fs/promises";
+import { existsSync, readFileSync } from "node:fs";
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import type { Server } from "@modelcontextprotocol/sdk/server/index.js";
@@ -188,6 +188,18 @@ test("propose_new_skill: an underivable slug is rejected before writing anywhere
   );
 
   assert.equal(existsSync(join(skillsDir, "SKILL.md")), false, "must not write into the skills root");
+});
+
+test("propose_new_skill: never overwrites an existing skill", async (t) => {
+  const skillsDir = await withTempSkillsDir(t);
+  await mkdir(join(skillsDir, "grill-me"), { recursive: true });
+  await writeFile(join(skillsDir, "grill-me", "SKILL.md"), "installed", "utf8");
+
+  await assert.rejects(
+    () => handle({ task_description: "stress test my plans", slug: "grill-me", draft_body: validDraft }, {} as Server),
+    /already exists/
+  );
+  assert.equal(readFileSync(join(skillsDir, "grill-me", "SKILL.md"), "utf8"), "installed");
 });
 
 async function withTempSkillsDir(t: Parameters<typeof test>[1]): Promise<string> {

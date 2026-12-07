@@ -26,3 +26,13 @@ test("zodToJsonSchema unwraps refined fields for MCP tool schemas", () => {
   assert.match(schema.properties?.id?.description ?? "", /Installed skill id/);
   assert.ok(schema.required?.includes("id"));
 });
+
+test("zodToJsonSchema keeps descriptions on optional fields (the force guard must reach the model)", () => {
+  const schema = zodToJsonSchema(uninstallSkillInput) as {
+    properties?: { force?: { type?: string; description?: string } };
+    required?: string[];
+  };
+  assert.equal(schema.properties?.force?.type, "boolean");
+  assert.match(schema.properties?.force?.description ?? "", /explicit OK/);
+  assert.ok(!schema.required?.includes("force"));
+});

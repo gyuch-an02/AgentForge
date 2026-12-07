@@ -7,7 +7,9 @@ import { isInternalSkillId } from "../internal-skills.js";
 import type { InstalledRecord } from "../types.js";
 import { checkRequirements, extractRequirements } from "../prerequisites.js";
 
-export type SkillHealthStatus = "healthy" | "needs_setup" | "broken";
+// unmanaged: a skill Omakase did not install (hand-written, copied, another
+// installer). Not an issue, and uninstall_skill refuses it without `force`.
+export type SkillHealthStatus = "healthy" | "needs_setup" | "broken" | "unmanaged";
 
 export interface SkillHealth {
   id: string;
@@ -30,6 +32,7 @@ export interface DoctorResult {
   healthy: number;
   needs_setup: number;
   broken: number;
+  unmanaged: number;
   issues: number;
   skills: SkillHealth[];
   summary: string;
@@ -38,7 +41,7 @@ export interface DoctorResult {
 
 export const doctorInput = z.object({}).strict();
 
-export const doctorDescription = `Check installed Claude skills for missing SKILL.md files and missing install receipts.
+export const doctorDescription = `Check installed Claude skills for missing or empty SKILL.md files, missing prerequisites, and Omakase installs whose files are gone. Skills Omakase did not install are reported as "unmanaged", not as issues.
 
 When to call:
   - The user asks whether their Claude skill installation is healthy.
@@ -61,7 +64,12 @@ export async function handle(): Promise<DoctorResult> {
   );
   const catalogById = new Map(catalog.entries.map((entry) => [entry.id, entry]));
 
-  const skills = [...ids].sort().map((id): SkillHealth => {
+  // A directory with neither SKILL.md nor a receipt is not a skill at all (e.g.
+  // Claude's own "synced" container): skip it instead of calling it broken.
+  const isSkillish = (id: string) =>
+    receipts.has(id) || existsSync(join(skillsRoot, id, "SKILL.md"));
+
+  const skills = [...ids].filter(isSkillish).sort().map((id): SkillHealth => {
     const skillDir = join(skillsRoot, id);
     const catalogEntry = catalogById.get(id);
     const skillMdPath = join(skillDir, "SKILL.md");
@@ -80,12 +88,14 @@ export async function handle(): Promise<DoctorResult> {
     const reqs = extractRequirements(catalogEntry, skillMdContent);
     const reqStatus = checkRequirements(reqs);
     const receiptExists = existsSync(join(receiptsRoot, `${id}.json`));
-    const isBroken = !skillMdExists || skillMdEmpty || !receiptExists;
+    const isBroken = !skillMdExists || skillMdEmpty;
     const status: SkillHealthStatus = isBroken
       ? "broken"
-      : !reqStatus.satisfied
-        ? "needs_setup"
-        : "healthy";
+      : !receiptExists
+        ? "unmanaged"
+        : !reqStatus.satisfied
+          ? "needs_setup"
+          : "healthy";
 
     return {
       id,
@@ -105,6 +115,7 @@ export async function handle(): Promise<DoctorResult> {
   const healthy = skills.filter((skill) => skill.status === "healthy").length;
   const needsSetup = skills.filter((skill) => skill.status === "needs_setup").length;
   const broken = skills.filter((skill) => skill.status === "broken").length;
+  const unmanaged = skills.filter((skill) => skill.status === "unmanaged").length;
   const issues = broken + needsSetup;
   const hasMissingEnv = skills.some((skill) =>
     (skill.missing_requirements ?? []).some((m) => m.startsWith("Environment variable"))
@@ -115,9 +126,10 @@ export async function handle(): Promise<DoctorResult> {
     healthy,
     needs_setup: needsSetup,
     broken,
+    unmanaged,
     issues,
     skills,
-    summary: `${skills.length} skills checked. ${healthy} healthy. ${needsSetup} needs setup. ${broken} broken.`,
+    summary: `${skills.length} skills checked. ${healthy} healthy. ${needsSetup} needs setup. ${broken} broken. ${unmanaged} not installed by Omakase.`,
     ...(hasMissingEnv
       ? {
           note: "Environment variables are checked against the MCP server process; values defined only in a project .env or interactive shell may not be visible here.",

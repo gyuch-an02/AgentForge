@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { handle as uninstall, uninstallSkillInput } from "./uninstall-skill.js";
 import { handle as doctor } from "./doctor.js";
+import { handle as update } from "./update-skill.js";
 import type { Entry } from "../types.js";
 
 test("uninstall_skill: removes the skill dir and receipt, then is idempotent", async (t) => {
@@ -27,6 +28,50 @@ test("uninstall_skill: removes the skill dir and receipt, then is idempotent", a
   assert.equal(second.ok, true);
   assert.equal(second.removed_dir, null);
   assert.equal(second.removed_receipt, null);
+});
+
+test("uninstall_skill: refuses a skill Omakase did not install unless forced", async (t) => {
+  const env = await isolate(t, []);
+  const dir = join(env.skillsDir, "my-own-skill");
+  await mkdir(dir, { recursive: true });
+  await writeFile(join(dir, "SKILL.md"), "---\ndescription: mine\n---\n", "utf8");
+
+  await assert.rejects(uninstall({ id: "my-own-skill" }), /not installed by Omakase/);
+  assert.equal(existsSync(dir), true, "the user's own skill survives");
+
+  const res = await uninstall({ id: "my-own-skill", force: true });
+  assert.equal(res.ok, true);
+  assert.equal(existsSync(dir), false);
+});
+
+test("update_skill: refuses a skill without a receipt (the user's own, or not installed)", async (t) => {
+  const env = await isolate(t, []);
+  const dir = join(env.skillsDir, "caveman");
+  await mkdir(dir, { recursive: true });
+  await writeFile(join(dir, "SKILL.md"), "mine", "utf8");
+
+  await assert.rejects(update({ id: "caveman" }), /not installed by Omakase/);
+  await assert.rejects(update({ id: "never-installed" }), /not installed by Omakase/);
+  assert.equal(existsSync(join(dir, "SKILL.md")), true);
+});
+
+test("uninstall_skill: refuses Omakase's own chef skill", async (t) => {
+  await isolate(t, []);
+  await assert.rejects(uninstall({ id: "omakase-chef", force: true }), /Omakase's own skill/);
+});
+
+test("doctor_skills: a skill without a receipt is unmanaged, not an issue", async (t) => {
+  const env = await isolate(t, []);
+  await mkdir(join(env.skillsDir, "my-own-skill"), { recursive: true });
+  await writeFile(join(env.skillsDir, "my-own-skill", "SKILL.md"), "---\ndescription: mine\n---\n", "utf8");
+
+  await mkdir(join(env.skillsDir, "synced", "some-bucket"), { recursive: true }); // not a skill
+
+  const res = await doctor();
+  assert.equal(res.total, 1, "a dir with no SKILL.md and no receipt is skipped");
+  assert.equal(res.skills[0]?.status, "unmanaged");
+  assert.equal(res.unmanaged, 1);
+  assert.equal(res.issues, 0);
 });
 
 test("uninstall_skill: input schema rejects path-traversal ids", () => {
@@ -65,8 +110,8 @@ test("doctor_skills: reports healthy vs broken installs", async (t) => {
     JSON.stringify({ id: "grill-me", source_version: "2" }),
     "utf8"
   );
-  // Broken: dir with no SKILL.md, no receipt, not in catalog.
-  await mkdir(join(env.skillsDir, "orphan"), { recursive: true });
+  // Broken: Omakase installed it (receipt) but its files are gone.
+  await writeFile(join(env.receiptsDir, "orphan.json"), JSON.stringify({ id: "orphan" }), "utf8");
 
   const result = await doctor();
 
@@ -83,8 +128,9 @@ test("doctor_skills: reports healthy vs broken installs", async (t) => {
   assert.equal(healthy.installed_version, "2");
 
   const orphan = byId.get("orphan")!;
+  assert.equal(orphan.status, "broken");
   assert.equal(orphan.skill_md_exists, false);
-  assert.equal(orphan.receipt_exists, false);
+  assert.equal(orphan.receipt_exists, true);
   assert.equal(orphan.in_catalog, false);
 });
 
