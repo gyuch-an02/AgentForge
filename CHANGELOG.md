@@ -9,6 +9,8 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## [Unreleased]
 
+## [0.9.1] — 2026-12-07
+
 ### Fixed
 - **Catalog: mirror ids no longer point at another repo's code.** Content dedupe kept a previously published id even when the surviving copy lived in a different repo, so `eigent-ai-…-pdf` installed Anthropic's pdf skill and `figma-mcp-server-guide-…` ids fetched from opencode. Ids are now only carried over within the same repo, and a mirror's stars are no longer copied onto the original. Takes effect on the next catalog refresh.
 - **Catalog: 327 entries had a description of `|` or `>`.** Frontmatter block scalars (`description: |`) are now read properly (adapters and `propose_new_skill` validation).
