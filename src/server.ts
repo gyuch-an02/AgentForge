@@ -312,8 +312,14 @@ export function zodToJsonSchema(schema: z.ZodTypeAny): Record<string, unknown> {
     }
     return out;
   }
-  if (schema instanceof z.ZodOptional) return zodToJsonSchema(schema.unwrap());
-  if (schema instanceof z.ZodDefault) return zodToJsonSchema(schema.removeDefault());
+  // Keep the wrapper's .describe(): optional fields like install_skill.force
+  // carry the "only after explicit user approval" instruction the model must see.
+  if (schema instanceof z.ZodOptional || schema instanceof z.ZodDefault) {
+    const inner = schema instanceof z.ZodOptional ? schema.unwrap() : schema.removeDefault();
+    const out = zodToJsonSchema(inner);
+    if (schema.description && out["description"] === undefined) out["description"] = schema.description;
+    return out;
+  }
   return {};
 }
 

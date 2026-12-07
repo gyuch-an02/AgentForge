@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { handle as uninstall, uninstallSkillInput } from "./uninstall-skill.js";
 import { handle as doctor } from "./doctor.js";
+import { handle as update } from "./update-skill.js";
 import type { Entry } from "../types.js";
 
 test("uninstall_skill: removes the skill dir and receipt, then is idempotent", async (t) => {
@@ -41,6 +42,22 @@ test("uninstall_skill: refuses a skill Omakase did not install unless forced", a
   const res = await uninstall({ id: "my-own-skill", force: true });
   assert.equal(res.ok, true);
   assert.equal(existsSync(dir), false);
+});
+
+test("update_skill: refuses a skill without a receipt (the user's own, or not installed)", async (t) => {
+  const env = await isolate(t, []);
+  const dir = join(env.skillsDir, "caveman");
+  await mkdir(dir, { recursive: true });
+  await writeFile(join(dir, "SKILL.md"), "mine", "utf8");
+
+  await assert.rejects(update({ id: "caveman" }), /not installed by Omakase/);
+  await assert.rejects(update({ id: "never-installed" }), /not installed by Omakase/);
+  assert.equal(existsSync(join(dir, "SKILL.md")), true);
+});
+
+test("uninstall_skill: refuses Omakase's own chef skill", async (t) => {
+  await isolate(t, []);
+  await assert.rejects(uninstall({ id: "omakase-chef", force: true }), /Omakase's own skill/);
 });
 
 test("doctor_skills: a skill without a receipt is unmanaged, not an issue", async (t) => {
