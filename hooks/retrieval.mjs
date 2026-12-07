@@ -199,7 +199,15 @@ export function rank(entries, query, { limit = Infinity } = {}) {
 //
 // Default is silence. Tunables are env-read by the hook, not here.
 
-export const PROACTIVE_DEFAULTS = { minInstalls: 1000, minStars: 200, maxPromptChars: 800 };
+export const PROACTIVE_DEFAULTS = {
+  minInstalls: 1000,
+  minStars: 200,
+  maxPromptChars: 800,
+  relaxedMinInstalls: 100,
+  relaxedMinStars: 50,
+  absoluteMinInstalls: 50,
+  absoluteMinStars: 20,
+};
 
 // English function/filler words that are fine as search terms but prove
 // nothing about intent. Kept out of rank()'s STOPWORDS on purpose — explicit
@@ -222,35 +230,50 @@ function normalizeWords(s) {
     .filter(Boolean);
 }
 
-/** Worth interrupting for? Verified, or popular-per-skill in a credible repo. */
-export function isProactiveQuality(entry, opts = PROACTIVE_DEFAULTS) {
+/** Worth interrupting for? Verified, or popular-per-skill in a credible repo. Supports relaxed mode. */
+export function isProactiveQuality(entry, opts = PROACTIVE_DEFAULTS, { relaxed = false } = {}) {
   if (entry.verified) return true;
-  return (entry.installs ?? 0) >= opts.minInstalls && (entry.stars ?? 0) >= opts.minStars;
+  const minInstStd = opts.minInstalls ?? PROACTIVE_DEFAULTS.minInstalls;
+  const minStStd = opts.minStars ?? PROACTIVE_DEFAULTS.minStars;
+  const installs = entry.installs ?? 0;
+  const stars = entry.stars ?? 0;
+
+  if (!relaxed) {
+    return installs >= minInstStd && stars >= minStStd;
+  }
+
+  // Respect explicit user overrides: if the caller lowered minInstalls below the
+  // default floor, honor their floor; if they raised minInstalls above default,
+  // scale the relaxed threshold proportionally so stricter policies aren't bypassed.
+  const floorInst = Math.min(opts.absoluteMinInstalls ?? PROACTIVE_DEFAULTS.absoluteMinInstalls, minInstStd);
+  const floorSt = Math.min(opts.absoluteMinStars ?? PROACTIVE_DEFAULTS.absoluteMinStars, minStStd);
+  if (installs < floorInst || stars < floorSt) return false;
+
+  const baseRelaxedInst = opts.relaxedMinInstalls ?? PROACTIVE_DEFAULTS.relaxedMinInstalls;
+  const baseRelaxedSt = opts.relaxedMinStars ?? PROACTIVE_DEFAULTS.relaxedMinStars;
+  const scaleInst =
+    minInstStd > PROACTIVE_DEFAULTS.minInstalls
+      ? minInstStd / PROACTIVE_DEFAULTS.minInstalls
+      : 1;
+  const scaleSt =
+    minStStd > PROACTIVE_DEFAULTS.minStars
+      ? minStStd / PROACTIVE_DEFAULTS.minStars
+      : 1;
+
+  const minInst = Math.max(floorInst, Math.min(minInstStd, Math.round(baseRelaxedInst * scaleInst)));
+  const minSt = Math.max(floorSt, Math.min(minStStd, Math.round(baseRelaxedSt * scaleSt)));
+  return installs >= minInst && stars >= minSt;
 }
 
-/**
- * The single skill worth suggesting for `prompt`, or null (the common case).
- * `skip(entry)` lets the caller exclude installed / declined / recently-shown
- * entries. Returns { entry, reasons } with reasons = matched terms.
- */
-export function pickSuggestion(entries, prompt, { skip = () => false, ...over } = {}) {
-  const opts = { ...PROACTIVE_DEFAULTS, ...over };
-  // A long prompt is usually pasted logs/code; its vocabulary matches anything.
-  // URLs carry words ("docs.google.com") that say nothing about the task.
-  const text = String(prompt ?? "")
-    .replace(/https?:\/\/\S+/g, " ")
-    .slice(0, opts.maxPromptChars);
-  const tokens = new Set(tokenize(text).filter((t) => !PROACTIVE_IGNORE.has(t)));
-  if (tokens.size < 2) return null;
-  const flat = ` ${normalizeWords(text).join(" ")}`;
+function findQualifiedInPool(pool, { text, tokens, rawPrompt, flat, rarePool, phrasePool, allowNamed }) {
+  if (pool.length === 0) return null;
 
-  const pool = entries.filter((e) => isProactiveQuality(e, opts) && !skip(e));
   // A one-word skill name ("research", "health") is only evidence when the word
   // is rare among skills; otherwise any prompt on the topic would "name" it.
-  const rareLimit = Math.max(3, Math.ceil(pool.length * 0.015));
+  const rareLimit = Math.max(3, Math.ceil(rarePool.length * 0.015));
   const isRare = (word) => {
     let n = 0;
-    for (const e of pool) {
+    for (const e of rarePool) {
       if (tokenize(`${e.name} ${e.description}`).includes(word) && ++n > rareLimit) return false;
     }
     return true;
@@ -261,7 +284,7 @@ export function pickSuggestion(entries, prompt, { skip = () => false, ...over } 
   const isDistinctivePhrase = (key) => {
     if (!phraseCounts) {
       phraseCounts = new Map();
-      for (const e of pool) {
+      for (const e of phrasePool) {
         for (const k of new Set((e.search_terms ?? []).map((t) => normalizeWords(t).join(" ")))) {
           phraseCounts.set(k, (phraseCounts.get(k) ?? 0) + 1);
         }
@@ -269,7 +292,6 @@ export function pickSuggestion(entries, prompt, { skip = () => false, ...over } 
     }
     return (phraseCounts.get(key) ?? 0) <= 3;
   };
-  const rawPrompt = new Set(normalizeWords(text));
 
   // Several skills can qualify (three "shadcn" skills do). Among the top-ranked
   // qualifiers serve the one a chef would: human-verified, else most installed.
@@ -277,23 +299,28 @@ export function pickSuggestion(entries, prompt, { skip = () => false, ...over } 
   for (const r of rank(pool, text, { limit: 25 })) {
     const reasons = r.reasons.filter((t) => tokens.has(t));
     if (reasons.length < 2) continue;
-    // Name words as written (incl. filler: "figure-it-out") vs the meaningful
-    // ones ("figure"). Dropping filler must not turn a three-word name into a
-    // one-word name that any prompt containing "figure" satisfies.
-    const rawName = [...new Set(normalizeWords(r.entry.name).filter((w) => w.length >= 2))];
-    const nameWords = [...new Set(tokenize(r.entry.name))].filter((w) => !PROACTIVE_IGNORE.has(w));
-    const hits = nameWords.filter((w) => tokens.has(w)).length;
-    // Matched terms that are NOT just the name: evidence from the description
-    // or synonyms that the prompt is about what the skill does.
-    const extra = reasons.filter((t) => !nameWords.includes(t)).length;
-    const named =
-      nameWords.length >= 2
-        ? hits === nameWords.length ||
-          (hits >= 2 && hits >= Math.ceil(nameWords.length / 2) && extra >= 1)
-        : nameWords.length === 1 &&
-          hits === 1 &&
-          rawName.every((w) => rawPrompt.has(w)) &&
-          isRare(nameWords[0]);
+
+    let named = false;
+    if (allowNamed) {
+      // Name words as written (incl. filler: "figure-it-out") vs the meaningful
+      // ones ("figure"). Dropping filler must not turn a three-word name into a
+      // one-word name that any prompt containing "figure" satisfies.
+      const rawName = [...new Set(normalizeWords(r.entry.name).filter((w) => w.length >= 2))];
+      const nameWords = [...new Set(tokenize(r.entry.name))].filter((w) => !PROACTIVE_IGNORE.has(w));
+      const hits = nameWords.filter((w) => tokens.has(w)).length;
+      // Matched terms that are NOT just the name: evidence from the description
+      // or synonyms that the prompt is about what the skill does.
+      const extra = reasons.filter((t) => !nameWords.includes(t)).length;
+      named =
+        nameWords.length >= 2
+          ? hits === nameWords.length ||
+            (hits >= 2 && hits >= Math.ceil(nameWords.length / 2) && extra >= 1)
+          : nameWords.length === 1 &&
+            hits === 1 &&
+            rawName.every((w) => rawPrompt.has(w)) &&
+            isRare(nameWords[0]);
+    }
+
     // Contiguous, at a word start — scattered words are coincidence. No
     // trailing boundary, so Korean particles still match ("이메일 초안을").
     const phrase = (r.entry.search_terms ?? []).some((term) => {
@@ -301,6 +328,7 @@ export function pickSuggestion(entries, prompt, { skip = () => false, ...over } 
       const key = words.join(" ");
       return words.length >= 2 && flat.includes(` ${key}`) && isDistinctivePhrase(key);
     });
+
     if (named || phrase) qualified.push({ entry: r.entry, reasons });
   }
   qualified.sort(
@@ -309,4 +337,64 @@ export function pickSuggestion(entries, prompt, { skip = () => false, ...over } 
       (b.entry.installs ?? 0) - (a.entry.installs ?? 0)
   );
   return qualified[0] ?? null;
+}
+
+/**
+ * The single skill worth suggesting for `prompt`, or null (the common case).
+ * `skip(entry)` lets the caller exclude installed / declined / recently-shown
+ * entries. Returns { entry, reasons } with reasons = matched terms.
+ *
+ * Uses a two-pass strategy:
+ *   1. Standard quality pool (minInstalls/minStars) first — preserves original
+ *      rareLimit and Top-25 ranking without long-tail noise.
+ *   2. Relaxed long-tail pool ONLY when Pass 1 finds nothing — requires either
+ *      a distinctive multi-word synonym phrase OR an active repetition context
+ *      (`relaxed: true`).
+ */
+export function pickSuggestion(entries, prompt, { skip = () => false, relaxed = false, ...over } = {}) {
+  const opts = { ...PROACTIVE_DEFAULTS, ...over };
+  // A long prompt is usually pasted logs/code; its vocabulary matches anything.
+  // URLs carry words ("docs.google.com") that say nothing about the task.
+  const text = String(prompt ?? "")
+    .replace(/https?:\/\/\S+/g, " ")
+    .slice(0, opts.maxPromptChars);
+  const tokens = new Set(tokenize(text).filter((t) => !PROACTIVE_IGNORE.has(t)));
+  if (tokens.size < 2) return null;
+  const flat = ` ${normalizeWords(text).join(" ")}`;
+  const rawPrompt = new Set(normalizeWords(text));
+
+  // Pass 1: standard quality pool
+  const standardPool = entries.filter(
+    (e) => isProactiveQuality(e, opts, { relaxed: false }) && !skip(e)
+  );
+  const standardHit = findQualifiedInPool(standardPool, {
+    text,
+    tokens,
+    rawPrompt,
+    flat,
+    rarePool: standardPool,
+    phrasePool: standardPool,
+    allowNamed: true,
+  });
+  if (standardHit) return standardHit;
+
+  // Pass 2: relaxed long-tail pool (only on distinctive phrase or active repetition)
+  const relaxedPool = entries.filter(
+    (e) =>
+      !isProactiveQuality(e, opts, { relaxed: false }) &&
+      isProactiveQuality(e, opts, { relaxed: true }) &&
+      !skip(e)
+  );
+  if (relaxedPool.length === 0) return null;
+
+  const combinedPool = [...standardPool, ...relaxedPool];
+  return findQualifiedInPool(relaxedPool, {
+    text,
+    tokens,
+    rawPrompt,
+    flat,
+    rarePool: combinedPool,
+    phrasePool: combinedPool,
+    allowNamed: Boolean(relaxed),
+  });
 }

@@ -58,7 +58,7 @@ install_chef_skill() {
 # opts in via the snippet printed at the end. _shared.mjs and retrieval.mjs are
 # not hooks themselves but modules the three hooks import at runtime — without
 # them every hook dies with ERR_MODULE_NOT_FOUND.
-HOOK_FILES="omakase-session-start.mjs omakase-repetition.mjs omakase-suggest.mjs _shared.mjs retrieval.mjs"
+HOOK_FILES="omakase-session-start.mjs omakase-repetition.mjs omakase-suggest.mjs _shared.mjs retrieval.mjs engine.mjs"
 
 install_hooks() {
   local hooks_dir="$HOME/.claude/hooks/omakase"
@@ -119,8 +119,7 @@ for you:
       { "hooks": [ { "type": "command", "command": "node \"${hooks_dir}/omakase-session-start.mjs\"" } ] }
     ],
     "PostToolUse": [
-      { "matcher": "Bash", "hooks": [ { "type": "command", "command": "node \"${hooks_dir}/omakase-repetition.mjs\"" } ] },
-      { "matcher": "Edit|Write|MultiEdit|NotebookEdit", "hooks": [ { "type": "command", "command": "node \"${hooks_dir}/omakase-repetition.mjs\"" } ] }
+      { "matcher": "Bash|Edit|Write|MultiEdit|NotebookEdit|Skill|Read", "hooks": [ { "type": "command", "command": "node \"${hooks_dir}/omakase-repetition.mjs\"" } ] }
     ],
     "UserPromptSubmit": [
       { "hooks": [ { "type": "command", "command": "node \"${hooks_dir}/omakase-suggest.mjs\"" } ] }

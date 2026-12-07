@@ -57,6 +57,7 @@ import {
   writeStateAtomic,
   nudgeAllowed,
   recordNudge,
+  recordToolSkillUsage,
 } from "./_shared.mjs";
 
 const THRESHOLD = Number(process.env.OMAKASE_REPETITION_THRESHOLD || 3);
@@ -302,9 +303,11 @@ function loadState(file) {
       // edit signature -> last session id that counted it (per-session dedupe).
       editSessions:
         s.editSessions && typeof s.editSessions === "object" ? s.editSessions : {},
+      lastRepetitionAt: Number(s.lastRepetitionAt) || 0,
+      lastPattern: Array.isArray(s.lastPattern) ? s.lastPattern : undefined,
     };
   } catch {
-    return { events: {}, seq: [], nudged: [], editSessions: {} };
+    return { events: {}, seq: [], nudged: [], editSessions: {}, lastRepetitionAt: 0 };
   }
 }
 
@@ -316,6 +319,12 @@ function main() {
     process.exit(0);
   }
   const toolName = input.tool_name;
+  // Track real skill usage (including natural-language auto-triggered Skill calls)
+  // before exiting for non-Bash/Edit tools.
+  if (toolName === "Skill" || toolName === "Read") {
+    recordToolSkillUsage(toolName, input.tool_input, Date.now());
+    process.exit(0);
+  }
   const isEdit = EDIT_TOOLS.has(toolName);
   if (toolName !== "Bash" && !isEdit) process.exit(0);
 
@@ -388,6 +397,13 @@ function main() {
       key = `cmd:${lastSig}`;
       payload = { kind: "single", pattern: [lastSig], reps: count };
     }
+  }
+
+  // Record repetition signal so UserPromptSubmit can relax its quality floor
+  // while the user is actively repeating a workflow.
+  if (payload) {
+    state.lastRepetitionAt = now;
+    state.lastPattern = payload.pattern;
   }
 
   // Catalog gate: only commit to a nudge if there's a catalog to search. When

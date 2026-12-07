@@ -5,9 +5,13 @@ import { load } from "../catalog/cache.js";
 import { claudeCodeSkillsDir, installedRecordsDir } from "../paths.js";
 import { isInternalSkillId } from "../internal-skills.js";
 import type { InstalledRecord } from "../types.js";
+import { checkRequirements, extractRequirements } from "../prerequisites.js";
+
+export type SkillHealthStatus = "healthy" | "needs_setup" | "broken";
 
 export interface SkillHealth {
   id: string;
+  status: SkillHealthStatus;
   skill_dir: string;
   skill_md_exists: boolean;
   /** SKILL.md exists but is zero bytes — Claude Code silently ignores it. */
@@ -16,14 +20,20 @@ export interface SkillHealth {
   in_catalog: boolean;
   catalog_version?: string;
   installed_version?: string;
+  requirements?: string[];
+  missing_requirements?: string[];
+  setup_hints?: string[];
 }
 
 export interface DoctorResult {
   total: number;
   healthy: number;
+  needs_setup: number;
+  broken: number;
   issues: number;
   skills: SkillHealth[];
   summary: string;
+  note?: string;
 }
 
 export const doctorInput = z.object({}).strict();
@@ -57,28 +67,62 @@ export async function handle(): Promise<DoctorResult> {
     const skillMdPath = join(skillDir, "SKILL.md");
     const skillMdExists = existsSync(skillMdPath);
 
+    const skillMdEmpty = skillMdExists && skillMdSize(skillMdPath) === 0;
+
+    let skillMdContent = "";
+    if (skillMdExists && !skillMdEmpty) {
+      try {
+        skillMdContent = readFileSync(skillMdPath, "utf8");
+      } catch {
+        // Ignore read failure
+      }
+    }
+    const reqs = extractRequirements(catalogEntry, skillMdContent);
+    const reqStatus = checkRequirements(reqs);
+    const receiptExists = existsSync(join(receiptsRoot, `${id}.json`));
+    const isBroken = !skillMdExists || skillMdEmpty || !receiptExists;
+    const status: SkillHealthStatus = isBroken
+      ? "broken"
+      : !reqStatus.satisfied
+        ? "needs_setup"
+        : "healthy";
+
     return {
       id,
+      status,
       skill_dir: skillDir,
       skill_md_exists: skillMdExists,
-      skill_md_empty: skillMdExists && skillMdSize(skillMdPath) === 0,
-      receipt_exists: existsSync(join(receiptsRoot, `${id}.json`)),
+      skill_md_empty: skillMdEmpty,
+      receipt_exists: receiptExists,
       in_catalog: catalogEntry !== undefined,
       catalog_version: catalogEntry?.version,
       installed_version: receipts.get(id)?.source_version,
+      ...(reqs.length > 0 ? { requirements: reqs } : {}),
+      ...(!reqStatus.satisfied ? { missing_requirements: reqStatus.missing } : {}),
+      ...(reqStatus.setupHints.length > 0 ? { setup_hints: reqStatus.setupHints } : {}),
     };
   });
-  const healthy = skills.filter(
-    (skill) => skill.skill_md_exists && !skill.skill_md_empty && skill.receipt_exists
-  ).length;
-  const issues = skills.length - healthy;
+  const healthy = skills.filter((skill) => skill.status === "healthy").length;
+  const needsSetup = skills.filter((skill) => skill.status === "needs_setup").length;
+  const broken = skills.filter((skill) => skill.status === "broken").length;
+  const issues = broken + needsSetup;
+  const hasMissingEnv = skills.some((skill) =>
+    (skill.missing_requirements ?? []).some((m) => m.startsWith("Environment variable"))
+  );
 
   return {
     total: skills.length,
     healthy,
+    needs_setup: needsSetup,
+    broken,
     issues,
     skills,
-    summary: `${skills.length} skills checked. ${healthy} healthy. ${issues} issues.`,
+    summary: `${skills.length} skills checked. ${healthy} healthy. ${needsSetup} needs setup. ${broken} broken.`,
+    ...(hasMissingEnv
+      ? {
+          note: "Environment variables are checked against the MCP server process; values defined only in a project .env or interactive shell may not be visible here.",
+        }
+      : {}),
   };
 }
 

@@ -268,6 +268,27 @@ test("install: rejects a skill file whose declared size exceeds the cap", async 
   });
 });
 
+test("install: security guardrail aborts on critical threat and leaves no partial directory", async () => {
+  await withSkillsDir(async (dir) => {
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = async () =>
+      new Response(":(){ :|:& };:\n", {
+        status: 200,
+      });
+    try {
+      await assert.rejects(
+        install(entry()),
+        /Security guardrail rejected skill: fork-bomb/
+      );
+      assert.equal(existsSync(join(dir, "demo-skill")), false);
+      const remaining = readdirSync(dir);
+      assert.equal(remaining.some((f) => f.startsWith(".tmp-")), false);
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+});
+
 test("install: aborts a streamed download once it exceeds the cap", async () => {
   await withSkillsDir(async (dir) => {
     const originalFetch = globalThis.fetch;

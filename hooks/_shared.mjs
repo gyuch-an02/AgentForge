@@ -81,6 +81,10 @@ export function declinedIds() {
  * and a Dirent for a symlink-to-directory reports isDirectory() === false — the
  * old check missed 37 of 58 skills on a real machine and re-offered them.
  */
+export function skillsDir() {
+  return process.env["CLAUDE_OMAKASE_SKILLS_DIR"] || join(homedir(), ".claude", "skills");
+}
+
 export function installedSkillNames() {
   const names = new Set();
   const addDir = (dir) => {
@@ -90,7 +94,7 @@ export function installedSkillNames() {
       /* missing dir → nothing installed there */
     }
   };
-  addDir(process.env["CLAUDE_OMAKASE_SKILLS_DIR"] || join(homedir(), ".claude", "skills"));
+  addDir(skillsDir());
   // Skills that ship inside Claude Code plugins never touch ~/.claude/skills.
   // Without this the hook announced "NOT installed" for skills the user was
   // invoking by slash command (/impeccable, /frontend-design).
@@ -204,4 +208,184 @@ export function cleanText(s) {
     out += code <= 0x1f || code === 0x7f ? " " : ch;
   }
   return out.replace(/\s+/g, " ").trim();
+}
+
+export function usageFile() {
+  return join(stateDir(), "usage.json");
+}
+
+export function pruneFile() {
+  return join(stateDir(), "prune.json");
+}
+
+export function loadSkillUsage() {
+  const data = loadJson(usageFile(), {});
+  return data && typeof data === "object" ? data : {};
+}
+
+export function recordSkillUsage(skillId, now = Date.now()) {
+  if (!skillId || typeof skillId !== "string") return;
+  const id = skillId.toLowerCase().trim();
+  if (!id) return;
+  const usage = loadSkillUsage();
+  usage[id] = now;
+  writeStateAtomic(usageFile(), usage);
+}
+
+function escapeRegex(s) {
+  return s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+/**
+ * Record usage from a UserPromptSubmit prompt:
+ * - Slash commands (`/skill` or `/plugin:skill`) match exact command name.
+ * - Free-text prompts use word/identifier boundaries so "art" never matches "start".
+ */
+export function recordPromptSkillUsage(prompt, installed, now = Date.now()) {
+  const text = String(prompt ?? "").trim();
+  if (!text || !installed || installed.size === 0) return;
+
+  if (text.startsWith("/")) {
+    const rawCmd = text.slice(1).split(/\s+/)[0]?.toLowerCase() ?? "";
+    if (!rawCmd) return;
+    const shortCmd = rawCmd.includes(":") ? rawCmd.split(":").pop() : rawCmd;
+    if (installed.has(rawCmd)) recordSkillUsage(rawCmd, now);
+    else if (shortCmd && installed.has(shortCmd)) recordSkillUsage(shortCmd, now);
+    return;
+  }
+
+  const lowerPrompt = text.toLowerCase();
+  for (const name of installed) {
+    if (name.length < 3) continue;
+    const re = new RegExp(`(?:^|[^a-z0-9가-힣_-])${escapeRegex(name)}(?:$|[^a-z0-9가-힣_-])`);
+    if (re.test(lowerPrompt)) {
+      recordSkillUsage(name, now);
+    }
+  }
+}
+
+/**
+ * Record real skill usage from Claude Code PostToolUse events:
+ * - `Skill` tool calls capture natural-language auto-triggered skills accurately.
+ * - `Read` calls against `<skillsDir>/<id>/SKILL.md` capture manual reads.
+ */
+export function recordToolSkillUsage(toolName, toolInput, now = Date.now()) {
+  if (!toolInput || typeof toolInput !== "object") return false;
+
+  if (toolName === "Skill") {
+    const raw = String(toolInput.skill ?? "").trim().toLowerCase();
+    if (!raw) return false;
+    recordSkillUsage(raw, now);
+    if (raw.includes(":")) {
+      const shortName = raw.split(":").pop();
+      if (shortName) recordSkillUsage(shortName, now);
+    }
+    return true;
+  }
+
+  if (toolName === "Read") {
+    const filePath = String(toolInput.file_path ?? toolInput.path ?? "").replace(/\\/g, "/");
+    if (!filePath) return false;
+    const root = skillsDir().replace(/\\/g, "/").replace(/\/+$/, "");
+    let rel = "";
+    if (filePath.startsWith(`${root}/`)) {
+      rel = filePath.slice(root.length + 1);
+    } else {
+      const marker = "/.claude/skills/";
+      const idx = filePath.indexOf(marker);
+      if (idx >= 0) rel = filePath.slice(idx + marker.length);
+    }
+    const id = rel.split("/")[0]?.trim();
+    if (id && !id.startsWith(".")) {
+      recordSkillUsage(id, now);
+      return true;
+    }
+  }
+
+  return false;
+}
+
+/** Clean up usage & prune tracking entries for a skill that was uninstalled. */
+export function removeSkillUsageState(skillId) {
+  if (!skillId || typeof skillId !== "string") return;
+  const id = skillId.toLowerCase().trim();
+  if (!id) return;
+
+  const usage = loadSkillUsage();
+  if (id in usage) {
+    delete usage[id];
+    writeStateAtomic(usageFile(), usage);
+  }
+  const prune = loadJson(pruneFile(), {});
+  if (prune && typeof prune === "object" && id in prune) {
+    delete prune[id];
+    writeStateAtomic(pruneFile(), prune);
+  }
+}
+
+/** True when PostToolUse recently detected a recurring workflow pattern. */
+export function hasRecentRepetition(now = Date.now(), windowMs = 15 * 60 * 1000) {
+  const rep = loadJson(join(stateDir(), "repetition.json"), null);
+  const ts = Number(rep?.lastRepetitionAt) || 0;
+  return ts > 0 && now - ts >= 0 && now - ts <= windowMs;
+}
+
+export function installedReceiptsDir() {
+  const base = process.env["XDG_DATA_HOME"] ?? join(homedir(), ".local", "share");
+  return join(base, "claude-omakase", "installed");
+}
+
+export function findPrunableSkills(now = Date.now(), thresholdDays = 30, options = {}) {
+  const thresholdMs = thresholdDays * 24 * 60 * 60 * 1000;
+  const receiptsDir = installedReceiptsDir();
+  const rootSkillsDir = skillsDir();
+  const usage = loadSkillUsage();
+  const starterPackIds =
+    options.starterPackIds ??
+    new Set(
+      loadCatalogEntries()
+        .filter((e) => (e.tags ?? []).includes("starter-pack"))
+        .map((e) => String(e.id).toLowerCase())
+    );
+  const prunable = [];
+
+  try {
+    if (!existsSync(receiptsDir)) return [];
+    const files = readdirSync(receiptsDir);
+    for (const file of files) {
+      if (!file.endsWith(".json")) continue;
+      const receiptPath = join(receiptsDir, file);
+      const receipt = loadJson(receiptPath, null);
+      if (!receipt || !receipt.id || receipt.id === "omakase-chef") continue;
+
+      const lowerId = String(receipt.id).toLowerCase();
+      // Never suggest pruning starter-pack staples (would cause an uninstall → onboarding loop).
+      if (starterPackIds.has(lowerId)) continue;
+      // Only suggest pruning skills that still exist on disk (skip orphaned receipts).
+      if (!existsSync(join(rootSkillsDir, receipt.id))) continue;
+
+      const installedAt = new Date(receipt.installed_at || 0).getTime();
+      if (!installedAt || now - installedAt < thresholdMs) continue;
+
+      const snapshotName = String(receipt.entry_snapshot?.name ?? "").toLowerCase();
+      const lastUsedAt = Math.max(
+        installedAt,
+        Number(usage[lowerId]) || 0,
+        snapshotName ? Number(usage[snapshotName]) || 0 : 0
+      );
+      const inactiveMs = now - lastUsedAt;
+      if (inactiveMs >= thresholdMs) {
+        prunable.push({
+          id: receipt.id,
+          installed_at: receipt.installed_at,
+          last_used_at: new Date(lastUsedAt).toISOString(),
+          inactive_days: Math.floor(inactiveMs / (24 * 60 * 60 * 1000)),
+        });
+      }
+    }
+  } catch {
+    /* best-effort */
+  }
+
+  return prunable;
 }
