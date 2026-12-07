@@ -1,0 +1,8 @@
+{
+  "_comment": "Repos (owner/repo) or repo paths (owner/repo/dir) whose skills never enter the catalog. Justify each addition in its PR.",
+  "repos": [
+    "asgeirtj/system_prompts_leaks",
+    "snyk/agent-scan/tests",
+    "cisco-ai-defense/skill-scanner/evals"
+  ]
+}

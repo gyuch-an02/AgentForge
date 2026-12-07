@@ -5,6 +5,7 @@ import { z } from "zod";
 import type { Server } from "@modelcontextprotocol/sdk/server/index.js";
 import type { CreateMessageRequestParamsBase } from "@modelcontextprotocol/sdk/types.js";
 import { claudeCodeSkillsDir, packageTemplatesDir } from "../paths.js";
+import { readFrontmatterScalar as readScalar } from "../adapters/github-skills.js";
 
 const draftEntrySchema = z.object({
   id: z.string().min(1),
@@ -337,12 +338,9 @@ function parseFrontmatter(body: string): string {
   return match[1];
 }
 
+// One frontmatter reader for the repo (handles YAML block scalars like `description: |`).
 function readFrontmatterScalar(frontmatter: string, key: string): string | null {
-  const match = frontmatter.match(new RegExp(`^${escapeRegExp(key)}:\\s*(.+?)\\s*$`, "m"));
-  if (!match?.[1]) {
-    return null;
-  }
-  return stripYamlQuotes(match[1].trim());
+  return readScalar(frontmatter, key);
 }
 
 function readFrontmatterList(frontmatter: string, key: string): string[] {

@@ -10,6 +10,10 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 ## [Unreleased]
 
 ### Fixed
+- **Catalog: mirror ids no longer point at another repo's code.** Content dedupe kept a previously published id even when the surviving copy lived in a different repo, so `eigent-ai-…-pdf` installed Anthropic's pdf skill and `figma-mcp-server-guide-…` ids fetched from opencode. Ids are now only carried over within the same repo, and a mirror's stars are no longer copied onto the original. Takes effect on the next catalog refresh.
+- **Catalog: 327 entries had a description of `|` or `>`.** Frontmatter block scalars (`description: |`) are now read properly (adapters and `propose_new_skill` validation).
+- **Catalog: blocked repos.** `scripts/blocked-repos.json` drops leaked vendor prompts (`asgeirtj/system_prompts_leaks`, 58 entries) and scanner test fixtures (`snyk/agent-scan/tests`, `cisco-ai-defense/skill-scanner/evals`) at build time.
+- **Runtime catalog guard.** A remote catalog that is empty, gutted (< half the bundled size) or contains non-entry items no longer gets cached and served for 6 hours (one `null` entry crashed every catalog tool). After a failed remote fetch the bundled fallback is cached already-expired, so the remote is retried on the next call.
 - **Repetition / usage-tracking hook was a no-op behind a symlinked plugin path** (e.g. `CLAUDE_CONFIG_DIR/plugins` → `~/.claude/plugins`): its entrypoint check compared a resolved path to an unresolved one. With no Skill/Read usage recorded, the prune check could offer to uninstall skills used daily. Now compares real paths.
 - Bare interpreter runs (`node dist/server.js`, `python run.py`) no longer count as a recurring task.
 - Hooks exit quietly on a `null` payload instead of crashing.

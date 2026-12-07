@@ -6,6 +6,7 @@ import {
   retainPrevious,
   dedupeEntries,
   repoPathKey,
+  dropBlockedRepos,
 } from "./catalog-merge.mjs";
 
 const skill = (id, repoPath, extra = {}) => ({
@@ -176,3 +177,30 @@ function entry(id, adapter) {
     source: { adapter },
   };
 }
+
+const skillAt = (id, url, extra = {}) => ({
+  id,
+  name: "pdf",
+  description: "Comprehensive PDF manipulation toolkit for extracting text and tables.",
+  tags: [],
+  verified: false,
+  install: { skill_files: [{ source: url, target: "SKILL.md" }] },
+  ...extra,
+});
+
+test("dedupeEntries: a mirror's published id is not kept for another repo's content", () => {
+  const mirror = skillAt("eigent-ai-pdf", "https://raw.githubusercontent.com/eigent-ai/eigent/main/skills/pdf/SKILL.md", { stars: 200000 });
+  const official = skillAt("anthropics-skills-pdf", "https://raw.githubusercontent.com/anthropics/skills/main/skills/pdf/SKILL.md", { installs: 246000, stars: 9000 });
+  const [kept] = dedupeEntries([mirror, official], new Set(["eigent-ai-pdf"]));
+  assert.equal(kept.id, "anthropics-skills-pdf", "id follows the repo whose files are installed");
+  assert.equal(kept.stars, 9000, "the mirror's stars are not painted onto the original");
+  assert.equal(kept.installs, 246000);
+});
+
+test("dropBlockedRepos: drops a blocked repo or repo path, keeps the rest", () => {
+  const a = skillAt("a", "https://raw.githubusercontent.com/asgeirtj/system_prompts_leaks/main/x/SKILL.md");
+  const b = skillAt("b", "https://raw.githubusercontent.com/cisco-ai-defense/skill-scanner/main/evals/skills/y/SKILL.md");
+  const c = skillAt("c", "https://raw.githubusercontent.com/cisco-ai-defense/skill-scanner/main/skills/real/SKILL.md");
+  const out = dropBlockedRepos([a, b, c], ["asgeirtj/system_prompts_leaks", "cisco-ai-defense/skill-scanner/evals"]);
+  assert.deepEqual(out.map((e) => e.id), ["c"]);
+});
