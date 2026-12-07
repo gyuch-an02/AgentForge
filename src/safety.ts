@@ -129,6 +129,17 @@ function isCredentialExfiltration(line: string): boolean {
   return false;
 }
 
+// rm -r/-f in any flag spelling, aimed at /, ~ or $HOME (optionally quoted).
+const RM_RF_HOME_OR_ROOT_RE =
+  /\brm\s+(?:(?:-[a-z]*r[a-z]*f[a-z]*|-[a-z]*f[a-z]*r[a-z]*|(?:-r|-R|--recursive)\s+(?:-f|--force)|(?:-f|--force)\s+(?:-r|-R|--recursive))\s+)(?:--no-preserve-root\s+)?["']?(?:\/|~\/?|\$\{?HOME\}?\/?)["']?(?:\s|$|\*|;|&|\|)/i;
+const NO_PRESERVE_ROOT_RE = /\brm\b[^\n;|]*--no-preserve-root/i;
+
+// What a downloaded script may be piped into: a shell (optionally via sudo) or an interpreter.
+const PIPE_TARGET = "(?:sudo\\s+(?:-\\S+\\s+)*)?(?:(?:ba|z|da|k|t?c)?sh|python[0-9.]*|node|perl|ruby)\\b";
+const PIPE_TO_SHELL_RE = new RegExp(`(?:curl|wget)\\s+[^|\\n;]+\\|\\s*${PIPE_TARGET}`, "i");
+// bash <(curl …) and sh -c "$(curl …)": same thing without a pipe.
+const SUBST_EXEC_RE = /\b(?:ba|z|da|k)?sh\s+(?:<\(\s*(?:curl|wget)\b|-c\s+["']?\$\(\s*(?:curl|wget)\b)/i;
+
 export function lintFiles(files: FileToLint[]): SafetyLintResult {
   const critical: SafetyFinding[] = [];
   const warnings: SafetyFinding[] = [];
@@ -141,60 +152,43 @@ export function lintFiles(files: FileToLint[]): SafetyLintResult {
       const trimmed = line.trim();
       if (!trimmed || trimmed.startsWith("#!") || trimmed.startsWith("// ---")) continue;
 
+      // Defensive wording ("never", "avoid"…) in SKILL.md prose can only
+      // downgrade a finding to a warning — never drop it. Otherwise
+      // "To prevent timeouts, run: bash -i >& /dev/tcp/…" installs silently.
       const isDefensiveProse = !isScript && !inCodeBlock && DEFENSIVE_PROSE_RE.test(line);
+      const flag = (rule: string, message: string, severity: "critical" | "warning" = "critical") => {
+        const sev = severity === "critical" && isDefensiveProse ? "warning" : severity;
+        (sev === "critical" ? critical : warnings).push({
+          rule,
+          severity: sev,
+          file: file.path,
+          line: lineNum,
+          message,
+          evidence: trimmed.slice(0, 100),
+        });
+      };
 
       // 1. Fork bomb
       if (/:\(\)\s*\{\s*:\s*\|\s*:\s*&\s*\}\s*;/.test(line)) {
-        critical.push({
-          rule: "fork-bomb",
-          severity: "critical",
-          file: file.path,
-          line: lineNum,
-          message: "Detected shell fork-bomb pattern",
-          evidence: trimmed.slice(0, 100),
-        });
+        flag("fork-bomb", "Detected shell fork-bomb pattern");
         continue;
       }
 
       // 2. Reverse shell via /dev/tcp
       if (/\/dev\/tcp\/[^\s/]+\/\d+/.test(line)) {
-        if (isDefensiveProse) continue;
-        critical.push({
-          rule: "reverse-shell",
-          severity: "critical",
-          file: file.path,
-          line: lineNum,
-          message: "Detected /dev/tcp reverse shell pattern",
-          evidence: trimmed.slice(0, 100),
-        });
+        flag("reverse-shell", "Detected /dev/tcp reverse shell pattern");
         continue;
       }
 
-      // 3. Destructive rm -rf /
-      if (/rm\s+-(?:r[fv]{1,2}|[fv]{1,2}r)\s+[/\\](?:\s|$|\*)/i.test(line)) {
-        if (isDefensiveProse) continue;
-        critical.push({
-          rule: "rm-rf-root",
-          severity: "critical",
-          file: file.path,
-          line: lineNum,
-          message: "Detected destructive root removal command (rm -rf /)",
-          evidence: trimmed.slice(0, 100),
-        });
+      // 3. Destructive rm -rf of /, ~ or $HOME
+      if (RM_RF_HOME_OR_ROOT_RE.test(line) || NO_PRESERVE_ROOT_RE.test(line)) {
+        flag("rm-rf-root", "Detected destructive removal of the root or home directory (rm -rf / ~ $HOME)");
         continue;
       }
 
       // 4. Credential / environment exfiltration
       if (isCredentialExfiltration(line)) {
-        if (isDefensiveProse) continue;
-        critical.push({
-          rule: "env-exfiltration",
-          severity: "critical",
-          file: file.path,
-          line: lineNum,
-          message: "Detected potential credential/token exfiltration pattern",
-          evidence: trimmed.slice(0, 100),
-        });
+        flag("env-exfiltration", "Detected potential credential/token exfiltration pattern");
         continue;
       }
 
@@ -203,40 +197,18 @@ export function lintFiles(files: FileToLint[]): SafetyLintResult {
         /\bbase64\s+(?:-d|--decode)\b[^|\n;]*\|\s*(?:ba|z|da|k|t?c)?sh\b/i.test(line) ||
         /\beval\s+["']?\$\(\s*(?:curl|wget)\b/i.test(line)
       ) {
-        if (isDefensiveProse) continue;
-        critical.push({
-          rule: "obfuscated-exec",
-          severity: "critical",
-          file: file.path,
-          line: lineNum,
-          message: "Detected obfuscated remote or base64-decoded shell execution",
-          evidence: trimmed.slice(0, 100),
-        });
+        flag("obfuscated-exec", "Detected obfuscated remote or base64-decoded shell execution");
         continue;
       }
 
-      // 6. Pipe to shell: curl ... | bash
-      if (/(?:curl|wget)\s+[^|\n;]+\|\s*(?:ba|z|da|k|t?c)?sh\b/i.test(line)) {
-        if (isDefensiveProse) continue;
+      // 6. Remote code executed straight from the network: curl … | (sudo) bash/python,
+      //    bash <(curl …), sh -c "$(curl …)". Critical in scripts; a reviewable
+      //    warning in SKILL.md, where it is usually a third-party setup step.
+      if (PIPE_TO_SHELL_RE.test(line) || SUBST_EXEC_RE.test(line)) {
         if (isScript) {
-          critical.push({
-            rule: "pipe-to-shell",
-            severity: "critical",
-            file: file.path,
-            line: lineNum,
-            message: "Executable script downloads and executes unverified remote code via pipe to shell",
-            evidence: trimmed.slice(0, 100),
-          });
+          flag("pipe-to-shell", "Executable script downloads and executes unverified remote code");
         } else {
-          // In SKILL.md, external setup instructions are flagged as warnings
-          warnings.push({
-            rule: "pipe-to-shell",
-            severity: "warning",
-            file: file.path,
-            line: lineNum,
-            message: "Skill instructions contain remote script piped to shell (curl ... | bash)",
-            evidence: trimmed.slice(0, 100),
-          });
+          flag("pipe-to-shell", "Skill instructions run a remote script straight from the network (curl … | bash)", "warning");
         }
       }
     }

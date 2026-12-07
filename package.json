@@ -33,7 +33,7 @@
     "dev": "tsc -w -p tsconfig.json",
     "start": "node dist/server.js",
     "lint": "eslint src scripts hooks",
-    "test": "node --test --import tsx --test-reporter=spec src/**/*.test.ts scripts/*.test.mjs hooks/*.test.mjs",
+    "test": "node --test --import tsx --test-reporter=spec src/*.test.ts src/*/*.test.ts scripts/*.test.mjs hooks/*.test.mjs",
     "typecheck": "tsc --noEmit",
     "web:server:dev": "node --import tsx/esm --no-warnings src/web-server.ts",
     "web:dev": "concurrently -n api,ui -c blue,green \"npm run web:server:dev\" \"npm --prefix web run dev\"",

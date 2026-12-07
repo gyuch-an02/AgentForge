@@ -118,7 +118,7 @@ function validateInputs(params: UserParam[], inputs: Record<string, string>): vo
 
 // Atomic temp+rename, matching blocklist/profile writes: a crash mid-write must
 // not leave a truncated receipt that doctor/update later fail to parse.
-async function writeReceipt(record: InstalledRecord): Promise<void> {
+export async function writeReceipt(record: InstalledRecord): Promise<void> {
   const dir = installedRecordsDir();
   mkdirSync(dir, { recursive: true });
   const path = join(dir, `${record.id}.json`);

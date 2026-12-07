@@ -9,11 +9,16 @@
 // On top of the shared relevance score this layer adds tool-specific signals the
 // hook doesn't need:
 //   exact id match            → +1000 (precise lookup by id always wins)
-//   verified (human-audited)  →   +25 tiebreaker
-//   source_trust "official"   →   +10 tiebreaker
-//   popularity (stars)        → +log10, capped <7 (tiebreaker, never outranks
-//                                a keyword hit)
-//   popularity (installs)     → +log10, capped <7 (skills.sh, per-skill)
+//   verified (human-audited)  →   +10 tiebreaker
+//   source_trust "official"   →    +4 tiebreaker
+//   popularity (stars)        → +½·log10, capped 3.5
+//   popularity (installs)     → +½·log10, capped 3.5 (skills.sh, per-skill)
+//
+// Priors must stay below a typical relevance gap. At +25 verified / +7+7
+// popularity they decided 21 of 47 audited queries against the better match
+// ("write a changelog" → write-a-skill, on the word "write"). Tuned on ~40
+// hand-judged queries: 28/40 → 32/40 correct top-1. Ranking that still misses
+// is mostly catalog data (thin search_terms, mirrors), not these weights.
 
 import { buildIndex, scoreEntryAt, tokenize } from "../../hooks/retrieval.mjs";
 import type { Entry } from "../types.js";
@@ -47,15 +52,15 @@ export function search(entries: Entry[], query: string, limit = 5): SearchResult
 
     if (score <= 0) continue;
 
-    // Tiebreakers — never enough to outrank a real keyword match.
-    if (entry.verified) score += 25;
-    else if (entry.source_trust === "official") score += 10;
+    // Tiebreakers — kept below a typical relevance gap (see header).
+    if (entry.verified) score += 10;
+    else if (entry.source_trust === "official") score += 4;
     if (entry.stars && entry.stars > 0) {
-      score += Math.min(Math.log10(entry.stars + 1), 7);
+      score += Math.min(Math.log10(entry.stars + 1), 7) / 2;
     }
     // Installs are per-skill (stars are per-repo), so they get their own prior.
     if (entry.installs && entry.installs > 0) {
-      score += Math.min(Math.log10(entry.installs + 1), 7);
+      score += Math.min(Math.log10(entry.installs + 1), 7) / 2;
     }
 
     scored.push({ entry, score, reasons: allReasons });
