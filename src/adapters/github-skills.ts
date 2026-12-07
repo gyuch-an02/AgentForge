@@ -21,6 +21,10 @@ const MAX_PAGES = 10; // bound: up to 1000 results per build (GitHub caps total 
 // was dying on page 1 with a bare 429 and contributing nothing.
 const PAGE_INTERVAL_MS = 6500;
 const MAX_RATE_WAIT_MS = 70_000;
+// A secondary-limit 429 can say "retry-after: 1" while the window stays shut for
+// much longer (the 2026-12-07 run retried after 1s and lost the whole adapter).
+const MIN_RATE_WAIT_MS = 30_000;
+const RATE_RETRIES = 3;
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 function rateLimitWaitMs(res: Response): number {
@@ -35,8 +39,8 @@ async function searchPage(page: number): Promise<Response> {
   const get = () =>
     globalThis.fetch(searchUrl(page), { signal: AbortSignal.timeout(20_000), headers: buildHeaders() });
   let res = await get();
-  if (res.status === 429 || res.status === 403) {
-    const wait = Math.min(rateLimitWaitMs(res), MAX_RATE_WAIT_MS);
+  for (let attempt = 0; attempt < RATE_RETRIES && (res.status === 429 || res.status === 403); attempt++) {
+    const wait = Math.min(Math.max(rateLimitWaitMs(res), MIN_RATE_WAIT_MS), MAX_RATE_WAIT_MS);
     console.error(`github-skills: page ${page} rate-limited (HTTP ${res.status}); retrying in ${Math.round(wait / 1000)}s`);
     await sleep(wait);
     res = await get();
