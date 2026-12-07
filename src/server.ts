@@ -224,7 +224,8 @@ async function main(): Promise<void> {
       const res = await doctor.handle();
       const text =
         "Review the Claude Omakase skill health report below. " +
-        "Separately summarize: (1) any `broken` skills (missing/empty SKILL.md or receipt) and how to reinstall them, " +
+        "Separately summarize: (1) any `broken` skills (missing/empty SKILL.md) and how to reinstall them, " +
+        "and skip `unmanaged` skills (the user's own, not installed by Omakase) unless asked, " +
         "and (2) any `needs_setup` skills with their exact `setup_hints` commands. " +
         "If all skills are healthy, confirm concisely in one sentence.\n\n" +
         "```json\n" +

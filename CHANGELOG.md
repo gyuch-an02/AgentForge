@@ -9,6 +9,10 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## [Unreleased]
 
+### Fixed
+- **`uninstall_skill` no longer deletes skills Omakase did not install.** A skill with no install receipt (hand-written, copied, or from another installer) is refused unless `force: true` is passed after the user confirms; there is no backup. The TUI's Remove list only shows Omakase installs.
+- **`doctor_skills` stops calling the user's own skills broken.** Skills without a receipt are reported as `unmanaged` (counted separately, not as issues), and a directory with neither `SKILL.md` nor a receipt (e.g. Claude's `synced` container) is skipped. `broken` now means a missing/empty `SKILL.md`.
+
 ## [0.9.0] — 2026-12-07
 
 ### Added
