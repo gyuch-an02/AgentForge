@@ -138,3 +138,14 @@ test("tryOp: a non-Error throw is stringified rather than crashing", async () =>
   assert.equal(r.ok, false);
   assert.equal(r.error, "boom");
 });
+
+test("tryOp: preserves install/update warnings and setup hints for TUI display", async () => {
+  const r = await tryOp("delta", async () => ({
+    ok: true,
+    warning: 'Missing prerequisites: Binary "playwright" not found in PATH',
+    setup_hints: ["playwright: npx playwright install"],
+  }));
+  assert.equal(r.ok, true);
+  assert.match(r.warning ?? "", /playwright/);
+  assert.deepEqual(r.setupHints, ["playwright: npx playwright install"]);
+});

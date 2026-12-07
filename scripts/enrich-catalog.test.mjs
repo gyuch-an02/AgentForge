@@ -1,6 +1,13 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { chatUrl, parseTerms, mergeTerms, loadDotEnv, pickProvider } from "./enrich-catalog.mjs";
+import {
+  chatUrl,
+  parseTerms,
+  mergeTerms,
+  loadDotEnv,
+  pickProvider,
+  selectEntriesToEnrich,
+} from "./enrich-catalog.mjs";
 
 test("chatUrl: normalizes bare host, /v1 base, and full URL", () => {
   // Bare Ollama host → /v1/chat/completions
@@ -69,4 +76,18 @@ test("pickProvider: explicit endpoint > Claude > generic BASE_URL; null when uns
   assert.equal(explicit.kind, "openai");
   assert.equal(explicit.url, "http://h/v1/chat/completions");
   assert.equal(pickProvider({ BASE_URL: "http://h", MODEL: "m", AUTH_TOKEN: "t" }).key, "t");
+});
+
+test("selectEntriesToEnrich: --ids targets specific entries even when already enriched", () => {
+  const entries = [
+    { id: "a", installs: 100, search_terms: ["bad"] },
+    { id: "b", installs: 500, search_terms: ["ok"] },
+    { id: "c", installs: 50 },
+  ];
+  const targeted = selectEntriesToEnrich(entries, { ids: ["a", "missing"] });
+  assert.deepEqual(targeted.slice.map((e) => e.id), ["a"]);
+  assert.deepEqual(targeted.missingIds, ["missing"]);
+
+  const defaultMode = selectEntriesToEnrich(entries, {});
+  assert.deepEqual(defaultMode.slice.map((e) => e.id), ["c"]);
 });

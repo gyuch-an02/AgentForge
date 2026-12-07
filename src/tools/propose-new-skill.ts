@@ -6,6 +6,7 @@ import type { Server } from "@modelcontextprotocol/sdk/server/index.js";
 import type { CreateMessageRequestParamsBase } from "@modelcontextprotocol/sdk/types.js";
 import { claudeCodeSkillsDir, packageTemplatesDir } from "../paths.js";
 import { readFrontmatterScalar as readScalar } from "../adapters/github-skills.js";
+import { lintFiles } from "../safety.js";
 
 const draftEntrySchema = z.object({
   id: z.string().min(1),
@@ -88,6 +89,17 @@ export async function handle(
   let conceptEdited = false;
   let conceptFormError: string | null = null;
 
+  // Fail fast BEFORE popping the interactive concept form if sampling is
+  // required (no draft_body) and the host does not support sampling.
+  if (!args.draft_body) {
+    const hasCreateMessage = typeof server.createMessage === "function";
+    const caps = server.getClientCapabilities?.();
+    const clientBlocksSampling = caps !== undefined && !caps.sampling;
+    if (!hasCreateMessage || clientBlocksSampling) {
+      throw new Error(samplingUnsupportedMessage());
+    }
+  }
+
   // Let the user edit the concept (id / what it does / triggers) BEFORE we draft
   // and write anything — but only if the client supports an interactive form.
   // The form is an optional refinement step: if the picker errors or times out
@@ -135,6 +147,19 @@ export async function handle(
 
   await validateSkillDraft(body, { slug, triggers });
 
+  // Run the same safety guardrail linter used by install_skill before writing.
+  const safety = lintFiles([{ path: "SKILL.md", content: body }]);
+  if (!safety.safe) {
+    const msgs = safety.critical
+      .map((c) => `${c.rule} (line ${c.line ?? 0}): ${c.message}`)
+      .join("; ");
+    throw new Error(`Security guardrail rejected skill draft: ${msgs}`);
+  }
+  const safetyWarning =
+    safety.warnings.length > 0
+      ? safety.warnings.map((w) => `Safety note (${w.file}): ${w.message}`).join("; ")
+      : undefined;
+
   mkdirSync(dir, { recursive: true });
   const path = join(dir, "SKILL.md");
   await writeFile(path, body, "utf8");
@@ -144,6 +169,7 @@ export async function handle(
     slug,
     path,
     concept_edited: conceptEdited,
+    ...(safetyWarning ? { warning: safetyWarning } : {}),
     ...(conceptFormError
       ? {
           concept_form_error:

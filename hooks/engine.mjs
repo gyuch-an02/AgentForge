@@ -108,6 +108,10 @@ export function evaluateSessionStart(ctx = {}) {
     return { shouldNudge: false };
   }
 
+  if (!nudgeAllowed(sessionId, now)) {
+    return { shouldNudge: false };
+  }
+
   const additionalContext =
     "[omakase session-start] A new session just started. Before other work, run the " +
     "omakase-chef skill's *Session start* routine ONCE, now: call omakase.list_installed_skills " +
@@ -120,6 +124,7 @@ export function evaluateSessionStart(ctx = {}) {
   if (commit) {
     sessionState.lastNudgeAt = now;
     writeStateAtomic(sessionFile, sessionState);
+    recordNudge(sessionId, "onboarding", now);
   }
 
   return {

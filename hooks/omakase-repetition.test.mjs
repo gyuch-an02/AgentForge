@@ -51,7 +51,7 @@ function run(command, home, env = {}) {
   const res = spawnSync("node", [HOOK], {
     input: JSON.stringify({ tool_name: "Bash", tool_input: { command } }),
     encoding: "utf8",
-    env: { ...process.env, HOME: home, ...env },
+    env: { ...process.env, CLAUDE_CONFIG_DIR: "", HOME: home, ...env },
   });
   return res.stdout.trim();
 }
@@ -70,7 +70,7 @@ function runEdit(filePath, home, sessionId, toolName = "Edit") {
       session_id: sessionId,
     }),
     encoding: "utf8",
-    env: { ...process.env, HOME: home },
+    env: { ...process.env, CLAUDE_CONFIG_DIR: "", HOME: home },
   });
   return res.stdout.trim();
 }
@@ -177,7 +177,7 @@ test("missing session_id can't accumulate past 1 (safe: edits never fire)", () =
     const res = spawnSync("node", [HOOK], {
       input: JSON.stringify({ tool_name: "Write", tool_input: { file_path: "/r/NOTES.md" } }),
       encoding: "utf8",
-      env: { ...process.env, HOME: home },
+      env: { ...process.env, CLAUDE_CONFIG_DIR: "", HOME: home },
     });
     out = res.stdout.trim();
   }
@@ -225,7 +225,7 @@ test("the hook still runs when invoked through a symlinked plugin path", () => {
     out = spawnSync("node", [join(link, "omakase-repetition.mjs")], {
       input: JSON.stringify({ tool_name: "Bash", tool_input: { command: "pytest tests/" } }),
       encoding: "utf8",
-      env: { ...process.env, HOME: home },
+      env: { ...process.env, CLAUDE_CONFIG_DIR: "", HOME: home },
     }).stdout.trim();
   }
   assert.match(out, /omakase hint/, "3rd run through the symlink nudges");

@@ -1,4 +1,5 @@
 export function readStdin(): string;
+export function claudeConfigDir(): string;
 export function stateDir(): string;
 export function skillsDir(): string;
 export function catalogPath(): string | null;

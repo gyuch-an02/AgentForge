@@ -1,9 +1,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { tmpdir } from "node:os";
 import { handle as doctor } from "./doctor.js";
+import { handle as listInstalled } from "./list-installed.js";
 
 test("doctor: healthy skill = non-empty SKILL.md + receipt", async (t) => {
   const env = await withState(t);
@@ -68,6 +69,42 @@ requirements:
   assert.equal(res.broken, 0);
   assert.equal(res.issues, 1);
   assert.ok(res.note, "should explain MCP process env visibility");
+});
+
+test("doctor & list_installed_skills: discover symlinked skills and honor CLAUDE_CONFIG_DIR", async (t) => {
+  const env = await withState(t);
+  const external = await mkdtemp(join(tmpdir(), "omakase-ext-skill-"));
+  t.after(() => rm(external, { recursive: true, force: true }));
+  await writeFile(join(external, "SKILL.md"), "# symlinked skill\n", "utf8");
+  await mkdir(env.skillsDir, { recursive: true });
+  await symlink(external, join(env.skillsDir, "linked-skill"));
+
+  const listed = await listInstalled();
+  assert.ok(listed.raw_skills_dir.includes("linked-skill"), "symlinked skill must appear in list_installed_skills");
+
+  const doc = await doctor();
+  const linked = doc.skills.find((s) => s.id === "linked-skill");
+  assert.ok(linked, "symlinked skill must appear in doctor_skills");
+  assert.equal(linked.status, "unmanaged");
+
+  // Honor CLAUDE_CONFIG_DIR when CLAUDE_OMAKASE_SKILLS_DIR is unset
+  const customCfg = await mkdtemp(join(tmpdir(), "omakase-claude-cfg-"));
+  t.after(() => rm(customCfg, { recursive: true, force: true }));
+  await mkdir(join(customCfg, "skills", "cfg-skill"), { recursive: true });
+  await writeFile(join(customCfg, "skills", "cfg-skill", "SKILL.md"), "# custom cfg\n", "utf8");
+  const prevSkills = process.env["CLAUDE_OMAKASE_SKILLS_DIR"];
+  const prevCfg = process.env["CLAUDE_CONFIG_DIR"];
+  delete process.env["CLAUDE_OMAKASE_SKILLS_DIR"];
+  process.env["CLAUDE_CONFIG_DIR"] = customCfg;
+  try {
+    const customList = await listInstalled();
+    assert.ok(customList.raw_skills_dir.includes("cfg-skill"), "CLAUDE_CONFIG_DIR/skills must be read");
+  } finally {
+    if (prevSkills === undefined) delete process.env["CLAUDE_OMAKASE_SKILLS_DIR"];
+    else process.env["CLAUDE_OMAKASE_SKILLS_DIR"] = prevSkills;
+    if (prevCfg === undefined) delete process.env["CLAUDE_CONFIG_DIR"];
+    else process.env["CLAUDE_CONFIG_DIR"] = prevCfg;
+  }
 });
 
 // --- helpers ---
