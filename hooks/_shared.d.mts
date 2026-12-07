@@ -1,0 +1,53 @@
+export function readStdin(): string;
+export function stateDir(): string;
+export function skillsDir(): string;
+export function catalogPath(): string | null;
+export function loadCatalogEntries(): Array<{
+  id: string;
+  name: string;
+  description: string;
+  tags?: string[];
+  verified?: boolean;
+  installs?: number;
+  stars?: number;
+  [key: string]: unknown;
+}>;
+export function loadJson<T>(file: string, fallback: T): T;
+export function writeStateAtomic(file: string, state: unknown): void;
+export function cleanText(s: unknown): string;
+export function declinedIds(): Set<string>;
+export function installedSkillNames(): Set<string>;
+export function isInstalled(
+  entry: { id: string; name?: string },
+  names: Set<string>
+): boolean;
+export function nudgeAllowed(sessionId: string, now?: number): boolean;
+export function recordNudge(sessionId: string, kind: string, now?: number): void;
+export function usageFile(): string;
+export function pruneFile(): string;
+export function loadSkillUsage(): Record<string, number>;
+export function recordSkillUsage(skillId: string, now?: number): void;
+export function recordPromptSkillUsage(
+  prompt: string,
+  installed: Set<string>,
+  now?: number
+): void;
+export function recordToolSkillUsage(
+  toolName: string,
+  toolInput: Record<string, unknown> | undefined,
+  now?: number
+): boolean;
+export function removeSkillUsageState(skillId: string): void;
+export function hasRecentRepetition(now?: number, windowMs?: number): boolean;
+export function installedReceiptsDir(): string;
+export interface PrunableSkill {
+  id: string;
+  installed_at?: string;
+  last_used_at?: string;
+  inactive_days: number;
+}
+export function findPrunableSkills(
+  now?: number,
+  thresholdDays?: number,
+  options?: { starterPackIds?: Set<string> }
+): PrunableSkill[];

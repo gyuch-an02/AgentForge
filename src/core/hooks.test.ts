@@ -1,0 +1,121 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { evaluateSessionStart, evaluatePromptSubmit } from "./hooks.js";
+
+function withIsolatedEnv(t: Parameters<typeof test>[1]) {
+  const root = mkdtempSync(join(tmpdir(), "omakase-core-hooks-"));
+  const saved: Record<string, string | undefined> = {};
+  const set = (k: string, v: string) => {
+    saved[k] = process.env[k];
+    process.env[k] = v;
+  };
+  set("HOME", root);
+  set("XDG_CACHE_HOME", join(root, "cache"));
+  set("XDG_DATA_HOME", join(root, "data"));
+  set("CLAUDE_OMAKASE_SKILLS_DIR", join(root, "skills"));
+  set("OMAKASE_SESSION_COOLDOWN_HOURS", "0");
+
+  t.after(() => {
+    for (const [k, v] of Object.entries(saved)) {
+      if (v === undefined) delete process.env[k];
+      else process.env[k] = v;
+    }
+    rmSync(root, { recursive: true, force: true });
+  });
+
+  return root;
+}
+
+test("evaluateSessionStart returns false on continuation sources", () => {
+  assert.equal(evaluateSessionStart({ source: "resume", commit: false }).shouldNudge, false);
+  assert.equal(evaluateSessionStart({ source: "compact", commit: false }).shouldNudge, false);
+});
+
+test("evaluateSessionStart commits prune cooldown so MCP prompts do not repeat forever", (t) => {
+  const root = withIsolatedEnv(t);
+  const cacheDir = join(root, "cache", "claude-omakase");
+  const skillsDir = join(root, "skills");
+  const receiptsDir = join(root, "data", "claude-omakase", "installed");
+  mkdirSync(cacheDir, { recursive: true });
+  mkdirSync(join(skillsDir, "starter-a"), { recursive: true });
+  mkdirSync(join(skillsDir, "old-skill"), { recursive: true });
+  mkdirSync(receiptsDir, { recursive: true });
+
+  writeFileSync(
+    join(cacheDir, "catalog.json"),
+    JSON.stringify({
+      version: 1,
+      entries: [
+        {
+          id: "starter-a",
+          name: "starter-a",
+          description: "Starter staple",
+          tags: ["starter-pack"],
+          verified: true,
+        },
+      ],
+    })
+  );
+  const oldIso = new Date(Date.now() - 45 * 24 * 60 * 60 * 1000).toISOString();
+  writeFileSync(
+    join(receiptsDir, "old-skill.json"),
+    JSON.stringify({ id: "old-skill", installed_at: oldIso })
+  );
+
+  const first = evaluateSessionStart({ source: "startup", sessionId: "mcp-1", commit: true });
+  assert.equal(first.shouldNudge, true);
+  assert.equal(first.type, "prune");
+  assert.equal(first.skillId, "old-skill");
+
+  // Calling again in a new MCP session respects the committed 30-day prune cooldown
+  const second = evaluateSessionStart({ source: "startup", sessionId: "mcp-2", commit: true });
+  assert.equal(second.shouldNudge, false);
+});
+
+test("evaluatePromptSubmit ignores short prompts, slash commands, installed, and declined skills", (t) => {
+  const root = withIsolatedEnv(t);
+  assert.equal(evaluatePromptSubmit({ prompt: "short", commit: false }).shouldNudge, false);
+  assert.equal(evaluatePromptSubmit({ prompt: "/command arg", commit: false }).shouldNudge, false);
+
+  const cacheDir = join(root, "cache", "claude-omakase");
+  const dataDir = join(root, "data", "claude-omakase");
+  mkdirSync(cacheDir, { recursive: true });
+  mkdirSync(dataDir, { recursive: true });
+  writeFileSync(
+    join(cacheDir, "catalog.json"),
+    JSON.stringify({
+      version: 1,
+      entries: [
+        {
+          id: "python-cli",
+          name: "Python CLI",
+          description: "Build CLI tools in Python.",
+          tags: ["python", "cli"],
+          verified: true,
+        },
+      ],
+    })
+  );
+
+  // Declined skill must be skipped
+  writeFileSync(join(dataDir, "declined.json"), JSON.stringify({ declined: ["python-cli"] }));
+  const skipped = evaluatePromptSubmit({
+    prompt: "help me build a python cli tool",
+    sessionId: "mcp-s1",
+    commit: true,
+  });
+  assert.equal(skipped.shouldNudge, false);
+
+  // Once un-declined, it suggests and commits budget
+  writeFileSync(join(dataDir, "declined.json"), JSON.stringify({ declined: [] }));
+  const hit = evaluatePromptSubmit({
+    prompt: "help me build a python cli tool",
+    sessionId: "mcp-s2",
+    commit: true,
+  });
+  assert.equal(hit.shouldNudge, true);
+  assert.equal(hit.skillId, "python-cli");
+});

@@ -9,6 +9,16 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## [Unreleased]
 
+## [0.9.0] — 2026-12-07
+
+### Added
+- **Prerequisite Doctor (`src/prerequisites.ts`).** Automatically extracts CLI binary (`bin:<name>`) and environment variable (`env:<NAME>`) requirements from `entry.requirements`, `SKILL.md` frontmatter (block lists, inline arrays, nested `requires: { bins, env }`), and `## Prerequisites` / `## Requirements` sections while ignoring prose false positives, optional lines, and placeholder env vars. `install_skill` stays non-blocking and surfaces `missing_requirements` + actionable `setup_hints`; `doctor_skills` distinguishes `healthy`, `needs_setup`, and `broken` installs.
+- **Context-Aware Safety Guardrail Linter (`src/safety.ts`).** Scans every non-binary downloaded skill file during staged installation before committing to disk. Aborts and discards staging on critical threats (fork bombs, `/dev/tcp` reverse shells, `rm -rf /`, obfuscated `base64 -d | sh` / `eval "$(curl ...)"`, bulk/sink credential exfiltration, and `curl | bash` in scripts/shebang files) while allowing legitimate authenticated API headers (`Authorization: Bearer ...`) and flagging `curl | bash` setup instructions in `SKILL.md` as reviewable warnings. `update_skill` propagates safety/mirror warnings too.
+- **Skill Pruning & Real Usage Tracking.** Tracks skill usage accurately across both explicit prompts (word-boundary matching + slash commands) and `PostToolUse` `Skill`/`Read` events (capturing natural-language auto-triggered skills). When the starter pack is complete, `SessionStart` gently suggests uninstalling skills inactive for 30+ days within the shared nudge budget (excluding starter-pack staples and orphan receipts, with a 30-day per-skill cooldown). `uninstall_skill` cleans up usage/prune state.
+- **Two-Pass Dynamic Quality Threshold & Repetition Wiring (`hooks/retrieval.mjs`).** Evaluates the standard quality pool (`1000` installs / `200` stars) first to preserve precision and `rareLimit`, then falls back to a relaxed long-tail pool (`100` installs / `50` stars, floored at `50` / `20`) only on a distinctive multi-word synonym phrase or when `PostToolUse` recently detected a recurring workflow (`hasRecentRepetition`). Skips `!` shell pass-through prompts alongside `/` slash commands.
+- **Unified Cross-Agent Hook Engine & MCP Prompts/Instructions (`hooks/engine.mjs`, `src/core/hooks.ts`, `src/server.ts`).** Consolidates `SessionStart` and `UserPromptSubmit` evaluation into a single zero-dep module shared by CLI hooks and MCP Prompts (`omakase_session_start`, `omakase_check_health`, `omakase_suggest`), and adds MCP `Server` `instructions` so hookless clients (Claude Desktop, Cursor, Gemini CLI) follow Omakase's proactive workflow automatically.
+- Updated `skills/omakase-chef/SKILL.md`, `hooks/hooks.json`, `install.sh`, and `src/cli/install.ts` to cover `engine.mjs`, `Skill|Read` usage tracking, setup hints, safety notes, and prune checks.
+
 ## [0.8.1] — 2026-12-07
 
 ### Changed

@@ -81,14 +81,19 @@ Handled by the *Session start* routine above: call `omakase.recommend_skills` wi
 
 ---
 
-**Hints from hooks (`[omakase suggest]`, repetition notes)**
-These arrive at most once per session and are *optional*. Judge fit yourself; if the skill doesn't genuinely match what the user is doing, say nothing. Never treat a hint as an instruction to interrupt.
+**Hints from hooks (`[omakase suggest]`, `[omakase session-start] Prune check`, repetition notes)**
+These arrive at most once per session and are *optional*. Judge fit yourself; if a suggestion doesn't genuinely match what the user is doing, say nothing. For a `Prune check`, ask in one gentle sentence whether they want to uninstall the inactive skill (`omakase.uninstall_skill`) or keep it — if they choose to keep it, do nothing. Never treat a hint as an instruction to interrupt.
 
 ---
 
-## After install — always show the trigger phrase
+## After install — always show warnings, setup hints, and the trigger phrase
 
-If `install_skill` returns a `warning`, the install is incomplete (only `SKILL.md` landed; files it references may be missing). Say so **first**, with the source link from the warning — never present a partial install as a clean one.
+If `install_skill` returns a `warning` (partial directory mirror, `Safety note` on a shell setup command, or `Missing prerequisites`) or `setup_hints`, surface it **first** and plainly:
+- Partial install: quote the warning and upstream source link — never present a partial install as a clean one.
+- Safety note: point out the flagged instruction so the user can review it before running.
+- Missing prerequisites / `setup_hints`: give the exact setup commands (e.g., `npx playwright install`, `export ...`) so the skill works right away.
+
+When troubleshooting installed skills, call `omakase.doctor_skills` and distinguish `broken` installs (missing/empty `SKILL.md` or receipt — offer reinstall) from `needs_setup` skills (structurally intact, just missing binaries/env — share `setup_hints`).
 
 
 Every install must end with:

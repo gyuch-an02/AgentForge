@@ -43,7 +43,14 @@ const prompts = readFileSync(historyPath, "utf8")
       return null;
     }
   })
-  .filter((p) => p && typeof p.display === "string" && p.display.trim().length >= 12 && !p.display.startsWith("/"));
+  .filter(
+    (p) =>
+      p &&
+      typeof p.display === "string" &&
+      p.display.trim().length >= 12 &&
+      !p.display.trim().startsWith("/") &&
+      !p.display.trim().startsWith("!")
+  );
 
 const DAY = 24 * 60 * 60 * 1000;
 const sessions = new Set();
