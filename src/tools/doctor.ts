@@ -18,6 +18,8 @@ export interface SkillHealth {
   skill_md_exists: boolean;
   /** SKILL.md exists but is zero bytes — Claude Code silently ignores it. */
   skill_md_empty: boolean;
+  /** SKILL.md starts with YAML frontmatter containing a non-empty description. */
+  skill_md_has_description: boolean;
   receipt_exists: boolean;
   in_catalog: boolean;
   catalog_version?: string;
@@ -41,7 +43,7 @@ export interface DoctorResult {
 
 export const doctorInput = z.object({}).strict();
 
-export const doctorDescription = `Check installed Claude skills for missing or empty SKILL.md files, missing prerequisites, and Omakase installs whose files are gone. Skills Omakase did not install are reported as "unmanaged", not as issues.
+export const doctorDescription = `Check installed Claude skills for missing, empty, or descriptionless SKILL.md files, missing prerequisites, and Omakase installs whose files are gone. Skills Omakase did not install are reported as "unmanaged", not as issues.
 
 When to call:
   - The user asks whether their Claude skill installation is healthy.
@@ -87,8 +89,10 @@ export async function handle(): Promise<DoctorResult> {
     }
     const reqs = extractRequirements(catalogEntry, skillMdContent);
     const reqStatus = checkRequirements(reqs);
+    const skillMdHasDescription =
+      skillMdExists && !skillMdEmpty && hasFrontmatterDescription(skillMdContent);
     const receiptExists = existsSync(join(receiptsRoot, `${id}.json`));
-    const isBroken = !skillMdExists || skillMdEmpty;
+    const isBroken = !skillMdExists || skillMdEmpty || !skillMdHasDescription;
     const status: SkillHealthStatus = isBroken
       ? "broken"
       : !receiptExists
@@ -103,6 +107,7 @@ export async function handle(): Promise<DoctorResult> {
       skill_dir: skillDir,
       skill_md_exists: skillMdExists,
       skill_md_empty: skillMdEmpty,
+      skill_md_has_description: skillMdHasDescription,
       receipt_exists: receiptExists,
       in_catalog: catalogEntry !== undefined,
       catalog_version: catalogEntry?.version,
@@ -146,6 +151,13 @@ function skillMdSize(path: string): number {
   } catch {
     return 0;
   }
+}
+
+function hasFrontmatterDescription(content: string): boolean {
+  const fm = content.match(/^---\r?\n([\s\S]*?)\r?\n---(?:\r?\n|$)/);
+  const desc = fm?.[1]?.match(/^description\s*:[ \t]*(.+)$/m);
+  const val = desc?.[1]?.trim();
+  return Boolean(val && val !== '""' && val !== "''");
 }
 
 function readSkillIds(root: string): Set<string> {
