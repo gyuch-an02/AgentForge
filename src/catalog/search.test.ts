@@ -80,3 +80,13 @@ test("official source_trust breaks ties above community, below verified", () => 
 test("empty query yields nothing", () => {
   assert.deepEqual(search([entry({ id: "x" })], ""), []);
 });
+
+test("verified is a tiebreaker, not a trump: one shared word loses to a real match", () => {
+  const entries = [
+    entry({ id: "write-a-skill", name: "Write a Skill", description: "Create new agent skills.", verified: true }),
+    entry({ id: "changelog", name: "changelog", description: "Write a changelog from git history." }),
+  ];
+  // Enough unrelated entries that "write" is common and "changelog" is rare, as in the real catalog.
+  for (let i = 0; i < 40; i++) entries.push(entry({ id: `w${i}`, name: `Write thing ${i}`, description: "write stuff" }));
+  assert.equal(search(entries, "write a changelog")[0]?.entry.id, "changelog");
+});

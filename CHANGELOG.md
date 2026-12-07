@@ -10,6 +10,7 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 ## [Unreleased]
 
 ### Fixed
+- **Search priors no longer outvote relevance.** `find_skill`/`recommend_skills` added +25 for verified and up to +14 for popularity, more than a typical relevance gap: 7 of 11 "write …" queries returned `write-a-skill` (matched on "write" alone), and popular-but-wrong skills beat better matches. Priors are now +10 verified / +4 official / ≤+7 popularity; top-1 on ~40 hand-judged queries went 28 → 32.
 - **`uninstall_skill` no longer deletes skills Omakase did not install.** A skill with no install receipt (hand-written, copied, or from another installer) is refused unless `force: true` is passed after the user confirms; there is no backup. The TUI's Remove list only shows Omakase installs.
 - **`doctor_skills` stops calling the user's own skills broken.** Skills without a receipt are reported as `unmanaged` (counted separately, not as issues), and a directory with neither `SKILL.md` nor a receipt (e.g. Claude's `synced` container) is skipped. `broken` now means a missing/empty `SKILL.md`.
 - **`update_skill` no longer overwrites the user's own skill or silently installs a new one.** It now requires an Omakase receipt and refreshes it after updating.
