@@ -21,3 +21,4 @@ docs/*
 !docs/adr/*.md
 .agents/
 demo.sh
+evals/results/
