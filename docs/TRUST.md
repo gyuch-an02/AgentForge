@@ -77,8 +77,9 @@ when recommending, and the user always approves the actual install.
 `adapter`-labeled, adapter-only PRs can auto-merge. The guardrails
 ([`automation.md`](automation.md)):
 
-- The workflow runs on `pull_request_target` and **does not check out or execute
-  PR code** — it only asks GitHub to enable auto-merge.
+- The workflow runs on `pull_request`, acts only on same-repo branches (fork PRs
+  are skipped), and **does not check out or execute PR code** — it only asks
+  GitHub to enable auto-merge.
 - Auto-merge completes **only after the required `CI / build` check passes** on a
   non-draft PR labeled `adapter`.
 - Requires repo auto-merge enabled + branch protection requiring `CI / build` on
