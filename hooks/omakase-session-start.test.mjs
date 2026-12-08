@@ -107,6 +107,15 @@ test("suggests pruning stale unused skills when starter pack is complete", () =>
     "utf8"
   );
 
+  // Usage tracking has been running for 60 days (some other skill was used then).
+  const stateDir = join(home, ".claude", "omakase-state");
+  mkdirSync(stateDir, { recursive: true });
+  writeFileSync(
+    join(stateDir, "usage.json"),
+    JSON.stringify({ "some-other-skill": Date.now() - 60 * 24 * 60 * 60 * 1000 }),
+    "utf8"
+  );
+
   const out = run(
     { session_id: "s1", source: "startup" },
     { HOME: home, OMAKASE_SESSION_COOLDOWN_HOURS: "0" }

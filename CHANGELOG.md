@@ -9,6 +9,16 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## [Unreleased]
 
+## [0.9.4] — 2026-12-08
+
+### Fixed
+- **Clearing unused skills no longer waits for a complete starter pack.** The session-start prune check (a skill Omakase installed, unused for 30+ days) only ran once every starter-pack staple was installed, so anyone who skipped a staple was never offered it. It now runs first; a brand-new user has no such installs, so onboarding still comes first for them.
+- **Clearing never mistakes "untracked" for "unused".** Skill usage is only recorded where the hooks run, and only since 0.9.0, yet idle time was counted from the install date: a skill used daily until 0.9.0 looked unused since install, and on hosts without hooks every old install did. Idle time now counts from when usage recording began, nothing is offered when there is no usage record at all, and nothing is offered when the catalog shows no starter pack (staples could not be told apart).
+- **A staple marked "never recommend" counts as done.** The session-start hook treated it as missing and kept nudging toward onboarding that `recommend_skills` (which already excludes it) had nothing to show for.
+
+### Docs
+- README leads with the omakase-chef analogy: a "chef does / Omakase does / what runs it" table, a new *Clearing the plates* walkthrough, and a *Manage your skills* section that spells out the prune rules, `unmanaged` skills and `doctor_skills` statuses. Removed the stale "What Claude does for you" table (its `pr-summarizer` example does not exist) and corrected the tool, hook and TUI descriptions.
+
 ## [0.9.3] — 2026-12-08
 
 ### Fixed

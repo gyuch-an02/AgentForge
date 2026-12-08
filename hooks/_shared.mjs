@@ -430,6 +430,12 @@ export function findPrunableSkills(now = Date.now(), thresholdDays = 30, options
         .map((e) => String(e.id).toLowerCase())
     );
   const prunable = [];
+  // Usage is only recorded where the hooks run, and only since 0.9.0. With no
+  // record at all, "unused" and "untracked" look the same, so offer nothing; and
+  // never call a skill idle for longer than we have been watching.
+  const tracked = Object.values(usage).map(Number).filter((t) => t > 0);
+  if (tracked.length === 0) return [];
+  const watchingSince = Math.min(...tracked);
 
   try {
     if (!existsSync(receiptsDir)) return [];
@@ -452,6 +458,7 @@ export function findPrunableSkills(now = Date.now(), thresholdDays = 30, options
       const snapshotName = String(receipt.entry_snapshot?.name ?? "").toLowerCase();
       const lastUsedAt = Math.max(
         installedAt,
+        watchingSince,
         Number(usage[lowerId]) || 0,
         snapshotName ? Number(usage[snapshotName]) || 0 : 0
       );
