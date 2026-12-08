@@ -25,7 +25,7 @@ Each adapter PR should include:
 - The adapter module.
 - A unit test beside the adapter, e.g. `src/adapters/<source-name>.test.ts`, using a recorded fixture or normalizer input. No live network in tests.
 - Registration in `src/adapters/index.ts` at the appropriate trust level.
-- A refreshed `catalog.json` from `npm run build:catalog` when adapter output changes.
+- A snippet of the adapter build output in the PR description. Leave generated `catalog.json` changes out of the PR. CI publishes the catalog daily.
 
 First-time adapter contributors should start with `docs/contributor-quickstart.md`; it is written for a 30-minute clone-to-green-CI run.
 
@@ -39,11 +39,11 @@ Each profile PR should include:
 - `evidence` entries that justify the match terms with short source notes.
 - Recommendations that point at catalog ids that exist or are expected to exist after the same PR.
 
-## 4. Improve `omakase-chef/SKILL.md`
+## 4. Improve `skills/omakase-chef/SKILL.md`
 
 This is the file that shapes Claude's proactive behavior. Concrete examples beat abstract rules — if you can show Claude *exactly* the kind of trigger you want to add, the chef gets better at the same time.
 
-`omakase-chef/README.md` has the editing notes.
+`skills/omakase-chef/README.md` has the editing notes.
 
 ## 5. Improve the MCP server itself
 
