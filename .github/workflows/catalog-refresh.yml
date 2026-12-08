@@ -127,6 +127,20 @@ jobs:
       - name: Catalog contract
         if: ${{ !inputs.rollback }}
         run: node --test scripts/catalog-contract.test.mjs
+      - name: Catalog health report
+        if: ${{ !inputs.rollback }}
+        continue-on-error: true
+        run: |
+          {
+            echo "## Catalog Health Report"
+            echo '```'
+            node scripts/catalog-health.mjs --probe-sample 20
+            echo '```'
+            echo "## Bilingual Retrieval Benchmark"
+            echo '```'
+            node scripts/eval-retrieval.mjs
+            echo '```'
+          } | tee -a "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v7
         if: ${{ !inputs.rollback }}
         with:

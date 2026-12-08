@@ -321,3 +321,59 @@ test("malformed stdin exits cleanly without output", () => {
   assert.equal(res.status, 0);
   assert.equal(res.stdout.trim(), "");
 });
+
+test("compact hook index caches proactive entries and invalidates when catalog.json changes", () => {
+  const home = freshHome();
+  const cache = makeCache([ENTRY]);
+  // First run builds catalog-hook-index.json and suggests ENTRY.
+  assert.equal(fires(run(PROMPT, { home, cache, sessionId: "s-idx-1" })), true);
+  const idxPath = join(home, ".claude", "omakase-state", "catalog-hook-index.json");
+  const idx1 = JSON.parse(readFileSync(idxPath, "utf8"));
+  assert.equal(idx1.proactive.length, 1);
+  assert.equal(idx1.proactive[0].id, "python-cli");
+
+  // Update catalog.json with a second verified entry; size changes so index must rebuild.
+  writeFileSync(
+    join(cache, "claude-omakase", "catalog.json"),
+    JSON.stringify({ entries: [ENTRY, POPULAR] })
+  );
+  assert.equal(
+    fires(run("fill out these pdf forms for me", { home, cache, sessionId: "s-idx-2" })),
+    true
+  );
+  const idx2 = JSON.parse(readFileSync(idxPath, "utf8"));
+  assert.equal(idx2.proactive.length, 2);
+});
+
+test("fast rank() matches full buildIndex() + scoreEntryAt() bit-for-bit", async () => {
+  const { rank, buildIndex, scoreEntryAt, tokenize } = await import("./retrieval.mjs");
+  const corpus = [
+    ENTRY,
+    POPULAR,
+    {
+      id: "pptx-deck",
+      name: "pptx",
+      description: "Build PowerPoint slide decks",
+      tags: ["slides"],
+      search_terms: ["파워포인트", "프레젠테이션"],
+      verified: false,
+      installs: 2000,
+      stars: 500,
+    },
+  ];
+  for (const query of ["python cli subcommand", "pdf forms", "파워포인트 슬라이드", "unmatched xyz"]) {
+    const fast = rank(corpus, query);
+    const tokens = tokenize(query);
+    const idx = buildIndex(corpus);
+    const full = [];
+    for (let i = 0; i < corpus.length; i++) {
+      const { score, reasons } = scoreEntryAt(i, tokens, idx);
+      if (score > 0) full.push({ entry: corpus[i], score, reasons });
+    }
+    full.sort((a, b) => b.score - a.score || String(a.entry.id).localeCompare(String(b.entry.id)));
+    assert.deepEqual(
+      fast.map((r) => ({ id: r.entry.id, score: r.score, reasons: r.reasons })),
+      full.map((r) => ({ id: r.entry.id, score: r.score, reasons: r.reasons }))
+    );
+  }
+});
