@@ -13,6 +13,20 @@ export function loadCatalogEntries(): Array<{
   stars?: number;
   [key: string]: unknown;
 }>;
+export function loadHookCatalogIndex(): {
+  starterPack: Array<{ id: string; name: string; tags?: string[] }>;
+  proactive: Array<{
+    id: string;
+    name: string;
+    description: string;
+    tags?: string[];
+    category?: string;
+    search_terms?: string[];
+    verified?: boolean;
+    installs?: number;
+    stars?: number;
+  }>;
+};
 export function loadJson<T>(file: string, fallback: T): T;
 export function writeStateAtomic(file: string, state: unknown): void;
 export function cleanText(s: unknown): string;

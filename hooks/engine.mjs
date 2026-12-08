@@ -12,6 +12,7 @@ import {
   loadJson,
   writeStateAtomic,
   loadCatalogEntries,
+  loadHookCatalogIndex,
   cleanText,
   declinedIds,
   installedSkillNames,
@@ -67,8 +68,7 @@ export function evaluateSessionStart(ctx = {}) {
     return { shouldNudge: false };
   }
 
-  const catalog = loadCatalogEntries();
-  const pack = catalog.filter((e) => (e.tags ?? []).includes("starter-pack"));
+  const { starterPack: pack } = loadHookCatalogIndex();
   const names = installedSkillNames();
   // A staple the user chose "never recommend" for is done, not missing
   // (recommend_skills excludes it too) — otherwise onboarding never ends.
@@ -118,14 +118,14 @@ export function evaluateSessionStart(ctx = {}) {
   }
 
   const additionalContext =
-    "[omakase session-start] A new session just started. Before other work, run the " +
-    "omakase-chef skill's *Session start* routine ONCE, now: call omakase.list_installed_skills " +
-    "and follow its `next_step` field. If the install list is empty, run the First-session flow — " +
-    "ask the one work-type question, save the answer with omakase.set_profile, then call " +
-    "omakase.recommend_skills with NO context so it presents the starter pack as a checklist (passing " +
-    "the answer as context turns it into a single catalog search instead). If next_step indicates a starter-pack gap, present the missing staples as a checklist. " +
-    "Otherwise stay quiet and wait for a workflow trigger. Serve at most one nudge; never a menu beyond " +
-    "the starter-pack checklist; install nothing without explicit approval.";
+    "[omakase session-start] A new session just started. If the user's first message already " +
+    "asks for a specific skill or describes a recurring manual workflow (e.g., 'every week I...', " +
+    "'I always have to...', 'I keep doing X by hand'), skip starter pack onboarding for now and " +
+    "handle that specific workflow directly (call omakase.find_skill with English keywords and " +
+    "serve one matching pick). Otherwise, run the omakase-chef skill's *Session start* routine ONCE: " +
+    "call omakase.list_installed_skills and follow its `next_step` field (for a brand-new user or " +
+    "starter-pack gap, call omakase.recommend_skills with NO context). Serve at most one nudge; " +
+    "never a menu beyond the starter-pack checklist; install nothing without explicit approval.";
 
   if (commit) {
     sessionState.lastNudgeAt = now;
@@ -165,7 +165,12 @@ export function evaluatePromptSubmit(ctx = {}) {
     return { shouldNudge: false };
   }
 
-  const catalog = loadCatalogEntries();
+  const minInstalls = envNum("OMAKASE_SUGGEST_MIN_INSTALLS", PROACTIVE_DEFAULTS.minInstalls);
+  const minStars = envNum("OMAKASE_SUGGEST_MIN_STARS", PROACTIVE_DEFAULTS.minStars);
+  const useCompactIndex =
+    minInstalls >= PROACTIVE_DEFAULTS.absoluteMinInstalls &&
+    minStars >= PROACTIVE_DEFAULTS.absoluteMinStars;
+  const catalog = useCompactIndex ? loadHookCatalogIndex().proactive : loadCatalogEntries();
   if (catalog.length === 0) {
     return { shouldNudge: false };
   }
@@ -178,8 +183,8 @@ export function evaluatePromptSubmit(ctx = {}) {
   const relaxed = ctx.relaxed !== undefined ? Boolean(ctx.relaxed) : hasRecentRepetition(now);
 
   const best = pickSuggestion(catalog, prompt, {
-    minInstalls: envNum("OMAKASE_SUGGEST_MIN_INSTALLS", PROACTIVE_DEFAULTS.minInstalls),
-    minStars: envNum("OMAKASE_SUGGEST_MIN_STARS", PROACTIVE_DEFAULTS.minStars),
+    minInstalls,
+    minStars,
     relaxed,
     skip: (e) =>
       isInstalled(e, installed) || declined.has(e.id) || now - (seen[e.id] ?? 0) < repeatMs,
