@@ -10,10 +10,19 @@
   "install": {
     "skill_files": [
       {
-        "source": "https://raw.githubusercontent.com/gyuch-an02/claude-omakase/main/skills/grill-me/SKILL.md",
+        "source": "https://raw.githubusercontent.com/gyuch-an02/claude-omakase/7e18a18b8b9b66c8577d51c671fd6f626f52d2ad/skills/grill-me/SKILL.md",
         "target": "SKILL.md"
       }
     ]
   },
-  "source": { "adapter": "handpicked" }
+  "source": { "adapter": "handpicked" },
+  "audit": {
+    "audited_by": "Gyuchan An",
+    "audited_at": "2026-12-08",
+    "checks": [
+      "First-party starter-pack skill maintained in gyuch-an02/claude-omakase.",
+      "Install source is pinned to commit 7e18a18b8b9b66c8577d51c671fd6f626f52d2ad over HTTPS and returned HTTP 200.",
+      "Install target is a single relative SKILL.md file with no executable scripts."
+    ]
+  }
 }

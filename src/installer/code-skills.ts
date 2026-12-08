@@ -47,6 +47,12 @@ export interface ResolvedFiles {
 //     mirroring the whole repository.
 // Nothing downloaded is executed by Omakase. On any listing failure we fall back
 // to SKILL.md alone and say so, rather than failing the install.
+export function willMirrorDirectory(entry: Entry): boolean {
+  const declared = entry.install.skill_files ?? [];
+  const only = declared.length === 1 ? declared[0] : undefined;
+  return !entry.verified && Boolean(only && only.target === "SKILL.md" && RAW_SKILL_MD.test(only.source));
+}
+
 export async function resolveSkillFiles(entry: Entry): Promise<ResolvedFiles> {
   const declared = entry.install.skill_files ?? [];
   const only = declared.length === 1 ? declared[0] : undefined;
@@ -152,6 +158,7 @@ SKILL.md content from the upstream source:
 
     const { files, executable, warning: initialWarning } = await resolveSkillFiles(entry);
     const downloadedForLint: { path: string; content: string; isExecutable: boolean }[] = [];
+    let downloadedTotalBytes = 0;
 
     for (const file of files) {
       if (!isSafeRelative(file.target)) {
@@ -162,7 +169,12 @@ SKILL.md content from the upstream source:
       }
       const target = join(stage, file.target);
       mkdirSync(dirname(target), { recursive: true });
-      const buf = await downloadCapped(file.source);
+      const remaining = MAX_DIR_BYTES - downloadedTotalBytes;
+      if (remaining <= 0) {
+        throw new Error(`skill download too large (> ${MAX_DIR_BYTES} bytes total): ${file.source}`);
+      }
+      const buf = await downloadCapped(file.source, Math.min(MAX_SKILL_FILE_BYTES, remaining));
+      downloadedTotalBytes += buf.byteLength;
       await writeFile(target, buf);
       const isExec = executable.has(file.target);
       if (isExec) chmodSync(target, 0o755);
@@ -207,19 +219,19 @@ export function uninstall(id: string): void {
 // Download a skill file with a hard timeout and a size cap, so a hung endpoint
 // can't stall the install and a hostile/huge body can't exhaust memory. Reads the
 // body incrementally and aborts the moment it exceeds the cap.
-async function downloadCapped(url: string): Promise<Buffer> {
+async function downloadCapped(url: string, maxBytes = MAX_SKILL_FILE_BYTES): Promise<Buffer> {
   const res = await fetch(url, { signal: AbortSignal.timeout(DOWNLOAD_TIMEOUT_MS) });
   if (!res.ok) {
     throw new Error(`fetch ${url} failed: ${res.status}`);
   }
   const declared = Number(res.headers.get("content-length"));
-  if (Number.isFinite(declared) && declared > MAX_SKILL_FILE_BYTES) {
-    throw new Error(`skill file too large (${declared} bytes > ${MAX_SKILL_FILE_BYTES}): ${url}`);
+  if (Number.isFinite(declared) && declared > maxBytes) {
+    throw new Error(`skill file too large (${declared} bytes > ${maxBytes}): ${url}`);
   }
   if (!res.body) {
     const buf = Buffer.from(await res.arrayBuffer());
-    if (buf.byteLength > MAX_SKILL_FILE_BYTES) {
-      throw new Error(`skill file too large (> ${MAX_SKILL_FILE_BYTES} bytes): ${url}`);
+    if (buf.byteLength > maxBytes) {
+      throw new Error(`skill file too large (> ${maxBytes} bytes): ${url}`);
     }
     return buf;
   }
@@ -231,9 +243,9 @@ async function downloadCapped(url: string): Promise<Buffer> {
     if (done) break;
     if (value) {
       total += value.byteLength;
-      if (total > MAX_SKILL_FILE_BYTES) {
+      if (total > maxBytes) {
         await reader.cancel();
-        throw new Error(`skill file too large (> ${MAX_SKILL_FILE_BYTES} bytes): ${url}`);
+        throw new Error(`skill file too large (> ${maxBytes} bytes): ${url}`);
       }
       chunks.push(Buffer.from(value));
     }

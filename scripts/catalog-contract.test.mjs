@@ -46,13 +46,54 @@ test("catalog: every entry is well-formed and installs over https into a safe pa
   }
 });
 
-test("catalog: verified entries are exactly the human-audited handpicked overlay", () => {
-  const audited = readdirSync(fileURLToPath(new URL("handpicked/", root)))
+const PINNED_RAW_GITHUB_RE =
+  /^https:\/\/raw\.githubusercontent\.com\/[^/]+\/[^/]+\/[0-9a-f]{40}\//;
+
+test("catalog: verified entries are exactly the human-audited handpicked overlay, commit-pinned with audit records", () => {
+  const auditedEntries = readdirSync(fileURLToPath(new URL("handpicked/", root)))
     .filter((f) => f.endsWith(".json"))
     .map((f) => JSON.parse(readFileSync(new URL(`handpicked/${f}`, root), "utf8")))
-    .filter((e) => e.verified === true)
-    .map((e) => e.id)
-    .sort();
-  const verified = entries.filter((e) => e.verified).map((e) => e.id).sort();
-  assert.deepEqual(verified, audited, "a refresh must never mint or drop a verified flag");
+    .filter((e) => e.verified === true);
+  const auditedById = new Map(auditedEntries.map((e) => [e.id, e]));
+
+  // Every verified handpicked overlay must carry a human audit record and pin
+  // GitHub raw URLs to an immutable 40-char commit SHA (never a mutable branch).
+  for (const e of auditedEntries) {
+    assert.ok(
+      typeof e.audit?.audited_by === "string" && e.audit.audited_by.trim().length > 0,
+      `handpicked/${e.id}: verified entry must declare audit.audited_by`
+    );
+    assert.ok(
+      typeof e.audit?.audited_at === "string" && !Number.isNaN(Date.parse(e.audit.audited_at)),
+      `handpicked/${e.id}: verified entry must declare a valid audit.audited_at`
+    );
+    assert.ok(
+      Array.isArray(e.audit?.checks) && e.audit.checks.length > 0,
+      `handpicked/${e.id}: verified entry must list non-empty audit.checks`
+    );
+    for (const f of e.install?.skill_files ?? []) {
+      if (String(f.source).startsWith("https://raw.githubusercontent.com/")) {
+        assert.match(
+          String(f.source),
+          PINNED_RAW_GITHUB_RE,
+          `handpicked/${e.id}: verified raw GitHub URL must be pinned to a 40-char commit SHA, got ${f.source}`
+        );
+      }
+    }
+  }
+
+  const verifiedEntries = entries.filter((e) => e.verified);
+  const auditedIds = [...auditedById.keys()].sort();
+  const verifiedIds = verifiedEntries.map((e) => e.id).sort();
+  assert.deepEqual(verifiedIds, auditedIds, "a refresh must never mint or drop a verified flag");
+
+  // Verified entries in catalog.json must install the exact audited skill_files.
+  for (const e of verifiedEntries) {
+    const audited = auditedById.get(e.id);
+    assert.deepEqual(
+      e.install?.skill_files,
+      audited.install?.skill_files,
+      `catalog verified entry ${e.id} must match the exact audited skill_files in handpicked/`
+    );
+  }
 });

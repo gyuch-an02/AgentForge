@@ -214,24 +214,82 @@ async function serveStarterPack(opts: {
   }
 
   const chosen = candidates.filter((e) => result.content?.[e.id] === true);
-  const installedNow: Array<{ id: string; skill_dir?: string | null; error?: string }> = [];
+  const installedNow: Array<{
+    id: string;
+    skill_dir?: string | null;
+    warning?: string;
+    setup_hints?: string[];
+  }> = [];
+  const failedNow: Array<{ id: string; error: string }> = [];
+
   for (const e of chosen) {
     try {
       const r = await installSkill({ id: e.id, force: false, inputs: {} });
-      installedNow.push({ id: e.id, skill_dir: r.skill_dir });
+      installedNow.push({
+        id: e.id,
+        skill_dir: r.skill_dir,
+        ...(r.warning ? { warning: r.warning } : {}),
+        ...(r.setup_hints && r.setup_hints.length > 0 ? { setup_hints: r.setup_hints } : {}),
+      });
     } catch (err) {
-      installedNow.push({ id: e.id, error: (err as Error).message });
+      failedNow.push({ id: e.id, error: (err as Error).message });
     }
   }
+
+  if (chosen.length === 0) {
+    return {
+      mode: "installed" as const,
+      starter_pack: kind,
+      installed: [],
+      failed: [],
+      next_step: "The user checked nothing in the picker. Don't install anything; move on.",
+    };
+  }
+
+  const failureSummary = failedNow.map((f) => `${f.id} (${f.error})`).join("; ");
+  const warningNotes = installedNow
+    .filter((i) => i.warning || i.setup_hints?.length)
+    .map((i) =>
+      [i.id, i.warning, i.setup_hints?.length ? `setup: ${i.setup_hints.join(", ")}` : undefined]
+        .filter(Boolean)
+        .join(" — ")
+    );
+
+  if (installedNow.length === 0) {
+    return {
+      mode: "install-failed" as const,
+      starter_pack: kind,
+      installed: [],
+      failed: failedNow,
+      next_step:
+        `All ${failedNow.length} selected skill(s) FAILED to install: ${failureSummary}. ` +
+        `Tell the user plainly what failed — do NOT claim any skill was installed.`,
+    };
+  }
+
+  const parts: string[] = [];
+  if (failedNow.length > 0) {
+    parts.push(
+      `Installed ${installedNow.length} skill(s) (${installedNow.map((i) => i.id).join(", ")}), ` +
+        `but ${failedNow.length} FAILED: ${failureSummary}. Tell the user clearly what failed first.`
+    );
+  } else {
+    parts.push(`Installed ${installedNow.length} skill(s) via the picker.`);
+  }
+  if (warningNotes.length > 0) {
+    parts.push(`Surface these warnings / prerequisite setup commands first: ${warningNotes.join(" | ")}.`);
+  }
+  parts.push(
+    `For each installed skill ONLY, give the user its trigger phrase and note it's active next session ` +
+      `(usable now by reading its SKILL.md). Then stop — don't propose more this turn.`
+  );
 
   return {
     mode: "installed" as const,
     starter_pack: kind,
     installed: installedNow,
-    next_step: installedNow.length
-      ? `Installed ${installedNow.length} skill(s) via the picker. For each, give the user its trigger phrase and ` +
-        `note it's active next session (usable now by reading its SKILL.md). Then stop — don't propose more this turn.`
-      : "The user checked nothing in the picker. Don't install anything; move on.",
+    failed: failedNow,
+    next_step: parts.join(" "),
   };
 }
 
