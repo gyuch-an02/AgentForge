@@ -3,6 +3,7 @@ import { copyFileSync, existsSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { homedir } from "node:os";
 import { fileURLToPath } from "node:url";
+import { claudeConfigDir } from "../paths.js";
 
 const yellow = (s: string) => `\x1b[0;33m${s}\x1b[0m`;
 
@@ -11,16 +12,18 @@ const green = (s: string) => `\x1b[0;32m${s}\x1b[0m`;
 const red   = (s: string) => `\x1b[0;31m${s}\x1b[0m`;
 
 function requireNode(): void {
-  const major = parseInt(process.versions.node.split(".")[0]!, 10);
-  if (major < 20) {
-    console.error(red(`Node.js 20+ required (found ${process.version}).`));
+  const [majorStr, minorStr] = process.versions.node.split(".");
+  const major = parseInt(majorStr ?? "0", 10);
+  const minor = parseInt(minorStr ?? "0", 10);
+  if (major < 20 || (major === 20 && minor < 12)) {
+    console.error(red(`Node.js 20.12+ required (found ${process.version}).`));
     process.exit(1);
   }
 }
 
 function installChefSkill(): void {
   const skillSrc = fileURLToPath(new URL("../../skills/omakase-chef/SKILL.md", import.meta.url));
-  const targetDir = join(homedir(), ".claude", "skills", "omakase-chef");
+  const targetDir = join(claudeConfigDir(), "skills", "omakase-chef");
   mkdirSync(targetDir, { recursive: true });
   copyFileSync(skillSrc, join(targetDir, "SKILL.md"));
   console.log(green(`Installed omakase-chef skill at ${targetDir}/SKILL.md`));
@@ -43,7 +46,7 @@ const HOOK_FILES = [
 ];
 
 function hooksTargetDir(): string {
-  return join(homedir(), ".claude", "hooks", "omakase");
+  return join(claudeConfigDir(), "hooks", "omakase");
 }
 
 function installHooks(): void {

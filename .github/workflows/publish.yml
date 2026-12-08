@@ -15,17 +15,31 @@ jobs:
       contents: write
 
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@v6
 
-      - uses: actions/setup-node@v7
+      - uses: actions/setup-node@v6
         with:
           node-version: '22'
 
       - run: npm install -g npm@latest && npm --version
 
+      - name: Verify release tag matches package.json version
+        run: |
+          PKG_VER="$(node -p "require('./package.json').version")"
+          if [ "$GITHUB_REF_NAME" != "v$PKG_VER" ]; then
+            echo "::error::Tag $GITHUB_REF_NAME does not match package.json version v$PKG_VER"
+            exit 1
+          fi
+
       - run: npm ci
 
+      - run: npm run lint
+
+      - run: npm run typecheck
+
       - run: npm run build
+
+      - run: npm test
 
       # main's catalog.json is a release-time snapshot; bundle the catalog that
       # is actually published so the offline fallback is as fresh as possible.
@@ -34,6 +48,53 @@ jobs:
           git fetch --depth=1 origin catalog
           git show FETCH_HEAD:catalog.json > catalog.json
           node --test scripts/catalog-contract.test.mjs
+
+      # Smoke-test the actual tarball we are about to publish in a clean directory:
+      # catches missing `files` entries, broken bin paths, or stray stdout chatter.
+      - name: Pack and smoke-test release tarball
+        run: |
+          TGZ="$(npm pack --json | node -e "const a = JSON.parse(require('fs').readFileSync(0,'utf8')); console.log(a[0].filename);")"
+          ls -lh "$TGZ"
+          TMP="$(mktemp -d)"
+          npm install --prefix "$TMP" --no-audit --no-fund "./$TGZ"
+          node - "$TMP/node_modules/.bin/claude-omakase" <<'EOF'
+          const { spawn } = require("node:child_process");
+          const bin = process.argv[2];
+          const child = spawn(process.execPath, [bin], {
+            stdio: ["pipe", "pipe", "pipe"],
+            env: { ...process.env, CLAUDE_OMAKASE_CATALOG_URL: "off" },
+          });
+          let out = "";
+          child.stdout.on("data", (d) => { out += d.toString("utf8"); });
+          const send = (m) => child.stdin.write(JSON.stringify(m) + "\n");
+          send({ jsonrpc: "2.0", id: 1, method: "initialize", params: { protocolVersion: "2024-11-05", capabilities: {}, clientInfo: { name: "tarball-smoke", version: "1" } } });
+          send({ jsonrpc: "2.0", method: "notifications/initialized" });
+          send({ jsonrpc: "2.0", id: 2, method: "tools/list", params: {} });
+          send({ jsonrpc: "2.0", id: 3, method: "prompts/list", params: {} });
+          const timer = setTimeout(() => { child.kill("SIGKILL"); console.error("tarball smoke timed out:", out); process.exit(1); }, 10000);
+          const check = setInterval(() => {
+            const lines = out.split("\n").map((l) => l.trim()).filter(Boolean);
+            const msgs = [];
+            for (const l of lines) {
+              try { msgs.push(JSON.parse(l)); } catch { return; }
+            }
+            if (msgs.some((m) => m.id === 3)) {
+              clearInterval(check);
+              clearTimeout(timer);
+              child.kill("SIGKILL");
+              const init = msgs.find((m) => m.id === 1);
+              const tools = msgs.find((m) => m.id === 2)?.result?.tools ?? [];
+              const prompts = msgs.find((m) => m.id === 3)?.result?.prompts ?? [];
+              if (!init?.result?.serverInfo?.version || tools.length < 10 || prompts.length < 3) {
+                console.error("tarball smoke unexpected response", { init, tools: tools.length, prompts: prompts.length });
+                process.exit(1);
+              }
+              console.log(`Tarball smoke OK: v${init.result.serverInfo.version}, ${tools.length} tools, ${prompts.length} prompts`);
+              process.exit(0);
+            }
+          }, 100);
+          EOF
+          rm -rf "$TMP" "$TGZ"
 
       - name: Publish (npm OIDC Trusted Publishing)
         run: npm publish --access public --provenance

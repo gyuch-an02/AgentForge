@@ -103,6 +103,16 @@ test("plugin contract: plugin.json version matches package.json", () => {
   );
 });
 
+test("plugin contract: .mcp.json pins the MCP server to the exact package.json version", () => {
+  const pkg = JSON.parse(readFileSync(join(repoRoot, "package.json"), "utf8"));
+  const mcp = JSON.parse(readFileSync(join(repoRoot, ".mcp.json"), "utf8"));
+  const args = mcp?.mcpServers?.omakase?.args ?? [];
+  assert.ok(
+    args.includes(`claude-omakase@${pkg.version}`),
+    `.mcp.json must pin claude-omakase@${pkg.version} so plugin hooks and MCP server versions never drift (got: ${JSON.stringify(args)})`
+  );
+});
+
 test("plugin contract: hooks.json references only files shipped in hooks/", () => {
   const cfg = JSON.parse(readFileSync(join(repoRoot, "hooks", "hooks.json"), "utf8"));
   const present = new Set(readdirSync(join(repoRoot, "hooks")));

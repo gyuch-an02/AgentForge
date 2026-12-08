@@ -11,7 +11,8 @@ You will add:
 - `src/adapters/<source>.ts`
 - `src/adapters/<source>.test.ts`
 - a registration line in `src/adapters/index.ts`
-- a refreshed `catalog.json`
+
+(You do **not** need to commit `catalog.json` — the daily CI job publishes `catalog.json` to the orphan `catalog` branch, while `main` only refreshes its snapshot at release time.)
 
 Adapters do not install anything. They only produce metadata. Omakase installs skills later, after explicit user approval, by downloading declared `install.skill_files`.
 
@@ -19,7 +20,7 @@ Adapters do not install anything. They only produce metadata. Omakase installs s
 
 You need:
 
-- Node.js 20+
+- Node.js 20.12+
 - npm
 - a source URL that lists or describes Claude skills
 - enough confidence that the source is safe to index
@@ -32,10 +33,11 @@ cd claude-omakase
 git switch -c <your-name>/<source>-adapter
 npm install
 npm run typecheck
+npm run build
 npm test
 ```
 
-Expected result: typecheck passes and tests pass.
+Expected result: typecheck, build, and tests all pass (`server-handshake.test.ts` runs the built `dist/server.js`, so `npm run build` must run before `npm test` on a fresh clone).
 
 Timing-run note: branch before editing. It is easy to lose time later separating unrelated files if you begin on `main` or on another issue branch.
 
@@ -187,20 +189,16 @@ Add it to `adapters` after trusted overlays and before lower-trust broad crawler
 
 Order matters. First adapter wins on duplicate `id`s. Put handpicked and verified sources before community marketplaces.
 
-## 5. Refresh the Catalog
+## 5. Smoke-Test Your Adapter Locally
 
-Run:
+Run your adapter in isolation (without churning the full 8 MB `catalog.json`):
 
 ```bash
 npm run build
-npm run build:catalog
+npm run build:catalog -- --adapter <source>
 ```
 
-Then inspect:
-
-```bash
-node -e "const c=require('./catalog.json'); console.log(c.entries.length, c.entries.map(e => e.id).slice(0, 10))"
-```
+Inspect the output, then revert `catalog.json` before committing (`git checkout -- catalog.json`) — the daily CI workflow publishes `catalog.json` to the `catalog` branch once your adapter PR merges.
 
 If your adapter needs network and the network is unavailable, document that in the PR. The adapter registry catches failures so one broken source does not abort the whole refresh.
 
@@ -224,7 +222,7 @@ git diff --stat
 git diff -- src/adapters/<source>.ts src/adapters/<source>.test.ts src/adapters/index.ts
 ```
 
-The diff should be boring: one adapter, one test, one registry line, and `catalog.json` if adapter output changed. Revert generated catalog timestamp churn if the catalog entries did not actually change.
+The diff should be boring: one adapter, one test, and one registry line under `src/adapters/`. Keep `catalog.json` clean on regular adapter PRs.
 
 ## 7. PR Checklist
 

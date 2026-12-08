@@ -101,7 +101,16 @@ claude mcp add omakase -- npx -y claude-omakase@latest
 
 The manual path copies the hooks but **does not register them** — opt in by pasting the printed snippet into your `settings.json` (see [Proactive hooks](#proactive-hooks-optional)). Don't combine both paths: the plugin already registers the hooks, so adding the snippet too would run every hook twice.
 
-**Requirements:** Node.js 20+, Claude Code (or another MCP host that supports stdio servers).
+**Requirements:** Node.js 20.12+, Claude Code (or another MCP host that supports stdio servers).
+
+### Host support matrix
+
+| Capability | Claude Code (plugin) | Claude Code (manual) | Claude Desktop / Cursor / Gemini CLI / other stdio MCP hosts |
+|---|---|---|---|
+| MCP tools (`find_skill`, `install_skill`, `doctor_skills`, etc.) | Yes | Yes | Yes |
+| Interactive checkbox/choice picker (`elicitation`) | Yes (host-dependent) | Yes (host-dependent) | Falls back loudly to text checklist/choices when unsupported |
+| Deterministic CLI hooks (`SessionStart`, `PostToolUse`, `UserPromptSubmit`) | Auto-registered | Opt-in (`settings.json`) | Not supported by host — uses MCP `instructions` + Prompts (`omakase_session_start`, `omakase_check_health`, `omakase_suggest`) |
+| Skill install destination & auto-activation | `$CLAUDE_CONFIG_DIR/skills/` (auto-loads next session) | `$CLAUDE_CONFIG_DIR/skills/` (auto-loads next session) | Writes to `$CLAUDE_CONFIG_DIR/skills/` (or `CLAUDE_OMAKASE_SKILLS_DIR`); host auto-loading depends on client |
 
 <details>
 <summary>Manual MCP config (Claude Desktop or other hosts)</summary>
@@ -296,7 +305,7 @@ Tunable via env vars: `OMAKASE_NUDGES_PER_SESSION` (default 1) and `OMAKASE_NUDG
 
 ## Catalog
 
-The catalog is federated from multiple sources in CI. Adapters generate entries; a daily CI job rebuilds the catalog and **publishes it to the repo's `catalog` branch once the catalog contract passes** (see [`docs/automation.md`](docs/automation.md)); the `catalog.json` on `main` is a release-time snapshot used as the offline fallback. **You never reinstall to get new skills:** the server follows the published catalog (one cached GET per 6 hours to `raw.githubusercontent.com`; set `CLAUDE_OMAKASE_CATALOG_URL=off` to stay on the bundled copy), and the MCP config runs `claude-omakase@latest` so code updates arrive on the next session too. It never scrapes upstream sources on your machine.
+The catalog is federated from multiple sources in CI. Adapters generate entries; a daily CI job rebuilds the catalog and **publishes it to the repo's `catalog` branch once the catalog contract passes** (see [`docs/automation.md`](docs/automation.md)); the `catalog.json` on `main` is a release-time snapshot used as the offline fallback. **You never reinstall to get new skills:** the server follows the published catalog (one cached GET per 6 hours to `raw.githubusercontent.com`; set `CLAUDE_OMAKASE_CATALOG_URL=off` to stay on the bundled copy). The plugin pins its matching MCP server version in `.mcp.json` so hooks, skill, and server always stay in sync on `/plugin update`. It never scrapes upstream sources on your machine.
 
 | Adapter | Source | Notes |
 |---|---|---|
@@ -321,12 +330,14 @@ Everything Omakase writes stays on your machine:
 
 | Path | Contents |
 |---|---|
-| `~/.claude/skills/<id>/` | Installed skill files |
+| `$CLAUDE_CONFIG_DIR/skills/<id>/` (default `~/.claude/skills/<id>/`) | Installed skill files |
+| `$CLAUDE_CONFIG_DIR/omakase-state/` | Local hook state (budget, repetition, suggestions, usage, pruning) |
 | `~/.config/claude-omakase/profile.json` | Your profile (role, languages, tools) |
 | `~/.local/share/claude-omakase/installed/` | Install receipts |
+| `~/.local/share/claude-omakase/declined.json` | Permanently declined ("never recommend") skill ids |
 | `~/.cache/claude-omakase/catalog.json` | Cached copy of the published catalog |
 
-No telemetry. No accounts. Outbound calls happen only for the catalog refresh (a plain GET of the public `catalog.json` on GitHub, at most every 6 hours; `CLAUDE_OMAKASE_CATALOG_URL=off` disables it) and, when you approve an install, the skill's directory listing (`api.github.com`) and file downloads.
+No telemetry. No accounts. Outbound calls happen only for: (1) the catalog refresh (a plain GET of the public `catalog.json` on GitHub, at most every 6 hours; `CLAUDE_OMAKASE_CATALOG_URL=off` disables it), (2) when you approve an install, the skill's directory listing (`api.github.com`) and file downloads, and (3) when drafting a new skill via `propose_new_skill`, existence checks against `registry.npmjs.org` / `pypi.org` for any install command referenced in the draft.
 
 ## Trust & safety
 
