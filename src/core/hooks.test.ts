@@ -65,6 +65,7 @@ test("evaluateSessionStart commits prune cooldown so MCP prompts do not repeat f
     join(receiptsDir, "old-skill.json"),
     JSON.stringify({ id: "old-skill", installed_at: oldIso })
   );
+  seedUsage(root, 60);
 
   const first = evaluateSessionStart({ source: "startup", sessionId: "mcp-1", commit: true });
   assert.equal(first.shouldNudge, true);
@@ -90,6 +91,13 @@ function seedStarterCatalog(root: string) {
   );
 }
 
+// Usage tracking has been running for `daysAgo` days (some other skill was used then).
+function seedUsage(root: string, daysAgo: number) {
+  const stateDir = join(root, ".claude", "omakase-state");
+  mkdirSync(stateDir, { recursive: true });
+  writeFileSync(join(stateDir, "usage.json"), JSON.stringify({ "some-other-skill": Date.now() - daysAgo * 24 * 60 * 60 * 1000 }));
+}
+
 test("evaluateSessionStart offers to clear a stale skill even when the starter pack is incomplete", (t) => {
   const root = withIsolatedEnv(t);
   seedStarterCatalog(root); // starter-a is NOT installed
@@ -98,6 +106,7 @@ test("evaluateSessionStart offers to clear a stale skill even when the starter p
   mkdirSync(receiptsDir, { recursive: true });
   const oldIso = new Date(Date.now() - 45 * 24 * 60 * 60 * 1000).toISOString();
   writeFileSync(join(receiptsDir, "old-skill.json"), JSON.stringify({ id: "old-skill", installed_at: oldIso }));
+  seedUsage(root, 60);
 
   const first = evaluateSessionStart({ source: "startup", sessionId: "s-1", commit: true });
   assert.equal(first.type, "prune");
@@ -106,6 +115,45 @@ test("evaluateSessionStart offers to clear a stale skill even when the starter p
   // Once that plate has been offered, the missing staple gets its turn.
   const second = evaluateSessionStart({ source: "startup", sessionId: "s-2", commit: true });
   assert.equal(second.type, "onboarding");
+});
+
+test("evaluateSessionStart never calls a skill idle for longer than usage has been tracked", (t) => {
+  const root = withIsolatedEnv(t);
+  seedStarterCatalog(root);
+  mkdirSync(join(root, "skills", "starter-a"), { recursive: true }); // pack complete: no onboarding noise
+  const receiptsDir = join(root, "data", "claude-omakase", "installed");
+  mkdirSync(join(root, "skills", "old-skill"), { recursive: true });
+  mkdirSync(receiptsDir, { recursive: true });
+  const oldIso = new Date(Date.now() - 200 * 24 * 60 * 60 * 1000).toISOString();
+  writeFileSync(join(receiptsDir, "old-skill.json"), JSON.stringify({ id: "old-skill", installed_at: oldIso }));
+
+  // No usage recorded at all (hookless host): unused and untracked look the same.
+  assert.equal(evaluateSessionStart({ source: "startup", sessionId: "s-1", commit: false }).shouldNudge, false);
+  // Tracking began 10 days ago: old-skill may have been used right before that.
+  seedUsage(root, 10);
+  assert.equal(evaluateSessionStart({ source: "startup", sessionId: "s-1", commit: false }).shouldNudge, false);
+  seedUsage(root, 31);
+  assert.equal(evaluateSessionStart({ source: "startup", sessionId: "s-1", commit: false }).type, "prune");
+});
+
+test("evaluateSessionStart offers nothing for clearing when the catalog shows no starter pack", (t) => {
+  const root = withIsolatedEnv(t);
+  // A catalog without any starter-pack entry (partial or broken copy): staples
+  // can't be told apart from other skills.
+  const cacheDir = join(root, "cache", "claude-omakase");
+  mkdirSync(cacheDir, { recursive: true });
+  writeFileSync(
+    join(cacheDir, "catalog.json"),
+    JSON.stringify({ version: 1, entries: [{ id: "other", name: "other", description: "x", tags: [] }] })
+  );
+  const receiptsDir = join(root, "data", "claude-omakase", "installed");
+  mkdirSync(join(root, "skills", "starter-a"), { recursive: true });
+  mkdirSync(receiptsDir, { recursive: true });
+  const oldIso = new Date(Date.now() - 45 * 24 * 60 * 60 * 1000).toISOString();
+  writeFileSync(join(receiptsDir, "starter-a.json"), JSON.stringify({ id: "starter-a", installed_at: oldIso }));
+  seedUsage(root, 60);
+
+  assert.notEqual(evaluateSessionStart({ source: "startup", sessionId: "s-1", commit: false }).type, "prune");
 });
 
 test("evaluateSessionStart treats a never-recommend staple as done, not missing", (t) => {

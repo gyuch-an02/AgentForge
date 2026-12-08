@@ -80,7 +80,9 @@ export function evaluateSessionStart(ctx = {}) {
   // skipped a staple still accumulates skills they stopped using. A brand-new
   // user has no 30-day-old installs, so onboarding still comes first for them.
   const starterPackIds = new Set(pack.map((e) => String(e.id).toLowerCase()));
-  const prunable = findPrunableSkills(now, 30, { starterPackIds });
+  // No starter pack in sight (catalog unreadable) means staples can't be told
+  // apart, and one must never be offered for removal.
+  const prunable = pack.length > 0 ? findPrunableSkills(now, 30, { starterPackIds }) : [];
   const pFile = pruneFile();
   const pruneState = loadJson(pFile, {});
   const candidate = prunable.find((p) => {
