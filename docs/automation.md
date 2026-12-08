@@ -4,8 +4,18 @@
 
 Adapter-only pull requests can opt into auto-merge by applying the `adapter`
 label. The `.github/workflows/adapter-auto-merge.yml` workflow runs on
-`pull_request_target`, does not check out or execute PR code, and asks GitHub to
-auto-merge the PR with a squash merge after required checks pass.
+`pull_request`, does not check out or execute PR code, and asks GitHub to
+auto-merge the PR with a squash merge after required checks pass. It acts only on
+branches pushed to this repository: fork PRs are skipped and need a maintainer to
+merge them.
+
+The trigger is `pull_request` because GitHub blocks `pull_request_target` on
+public repositories by default (enforced 2026-12-02; every run ended in
+`startup_failure`). The cost: the workflow file is read from the PR, so its
+adapter-path check is a guard against mislabeling, not a security boundary.
+Anyone who can push a branch here already has write access and could enable
+auto-merge by hand. Branch protection's required `CI / build` check is the
+boundary.
 
 Required setup:
 
