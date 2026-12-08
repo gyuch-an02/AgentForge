@@ -76,6 +76,48 @@ test("evaluateSessionStart commits prune cooldown so MCP prompts do not repeat f
   assert.equal(second.shouldNudge, false);
 });
 
+function seedStarterCatalog(root: string) {
+  const cacheDir = join(root, "cache", "claude-omakase");
+  mkdirSync(cacheDir, { recursive: true });
+  writeFileSync(
+    join(cacheDir, "catalog.json"),
+    JSON.stringify({
+      version: 1,
+      entries: [
+        { id: "starter-a", name: "starter-a", description: "Starter staple", tags: ["starter-pack"], verified: true },
+      ],
+    })
+  );
+}
+
+test("evaluateSessionStart offers to clear a stale skill even when the starter pack is incomplete", (t) => {
+  const root = withIsolatedEnv(t);
+  seedStarterCatalog(root); // starter-a is NOT installed
+  const receiptsDir = join(root, "data", "claude-omakase", "installed");
+  mkdirSync(join(root, "skills", "old-skill"), { recursive: true });
+  mkdirSync(receiptsDir, { recursive: true });
+  const oldIso = new Date(Date.now() - 45 * 24 * 60 * 60 * 1000).toISOString();
+  writeFileSync(join(receiptsDir, "old-skill.json"), JSON.stringify({ id: "old-skill", installed_at: oldIso }));
+
+  const first = evaluateSessionStart({ source: "startup", sessionId: "s-1", commit: true });
+  assert.equal(first.type, "prune");
+  assert.equal(first.skillId, "old-skill");
+
+  // Once that plate has been offered, the missing staple gets its turn.
+  const second = evaluateSessionStart({ source: "startup", sessionId: "s-2", commit: true });
+  assert.equal(second.type, "onboarding");
+});
+
+test("evaluateSessionStart treats a never-recommend staple as done, not missing", (t) => {
+  const root = withIsolatedEnv(t);
+  seedStarterCatalog(root);
+  const dataDir = join(root, "data", "claude-omakase");
+  mkdirSync(dataDir, { recursive: true });
+  writeFileSync(join(dataDir, "declined.json"), JSON.stringify({ declined: ["starter-a"] }));
+
+  assert.equal(evaluateSessionStart({ source: "startup", sessionId: "s-1", commit: false }).shouldNudge, false);
+});
+
 test("evaluatePromptSubmit ignores short prompts, slash commands, installed, and declined skills", (t) => {
   const root = withIsolatedEnv(t);
   assert.equal(evaluatePromptSubmit({ prompt: "short", commit: false }).shouldNudge, false);

@@ -70,45 +70,48 @@ export function evaluateSessionStart(ctx = {}) {
   const catalog = loadCatalogEntries();
   const pack = catalog.filter((e) => (e.tags ?? []).includes("starter-pack"));
   const names = installedSkillNames();
-  const packComplete = pack.length > 0 && pack.every((e) => isInstalled(e, names));
+  // A staple the user chose "never recommend" for is done, not missing
+  // (recommend_skills excludes it too) — otherwise onboarding never ends.
+  const declined = declinedIds();
+  const packComplete =
+    pack.length > 0 && pack.every((e) => isInstalled(e, names) || declined.has(String(e.id)));
 
-  if (packComplete) {
-    const starterPackIds = new Set(pack.map((e) => String(e.id).toLowerCase()));
-    const prunable = findPrunableSkills(now, 30, { starterPackIds });
-    const pFile = pruneFile();
-    const pruneState = loadJson(pFile, {});
-    const candidate = prunable.find((p) => {
-      const lastOffered = Number(pruneState[p.id]) || 0;
-      return now - lastOffered >= 30 * DAY_MS;
-    });
+  // Clearing the plates does not wait for a complete starter pack: someone who
+  // skipped a staple still accumulates skills they stopped using. A brand-new
+  // user has no 30-day-old installs, so onboarding still comes first for them.
+  const starterPackIds = new Set(pack.map((e) => String(e.id).toLowerCase()));
+  const prunable = findPrunableSkills(now, 30, { starterPackIds });
+  const pFile = pruneFile();
+  const pruneState = loadJson(pFile, {});
+  const candidate = prunable.find((p) => {
+    const lastOffered = Number(pruneState[p.id]) || 0;
+    return now - lastOffered >= 30 * DAY_MS;
+  });
 
-    if (candidate && nudgeAllowed(sessionId, now)) {
-      const additionalContext =
-        `[omakase session-start] Prune check: The skill "${candidate.id}" was installed over 30 days ago ` +
-        `and has been inactive for ${candidate.inactive_days} days. Before other work, ask the user in one gentle sentence: ` +
-        `"You haven't used the '${candidate.id}' skill in over a month. Would you like to uninstall it (omakase.uninstall_skill id='${candidate.id}') ` +
-        `to keep your workspace clean, or keep it?" If they choose to keep it, do nothing. Serve at most one nudge.`;
+  if (candidate && nudgeAllowed(sessionId, now)) {
+    const additionalContext =
+      `[omakase session-start] Prune check: The skill "${candidate.id}" was installed over 30 days ago ` +
+      `and has been inactive for ${candidate.inactive_days} days. Before other work, ask the user in one gentle sentence: ` +
+      `"You haven't used the '${candidate.id}' skill in over a month. Would you like to uninstall it (omakase.uninstall_skill id='${candidate.id}') ` +
+      `to keep your workspace clean, or keep it?" If they choose to keep it, do nothing. Serve at most one nudge.`;
 
-      if (commit) {
-        pruneState[candidate.id] = now;
-        writeStateAtomic(pFile, pruneState);
-        sessionState.lastNudgeAt = now;
-        writeStateAtomic(sessionFile, sessionState);
-        recordNudge(sessionId, "prune", now);
-      }
-
-      return {
-        shouldNudge: true,
-        type: "prune",
-        skillId: candidate.id,
-        additionalContext,
-      };
+    if (commit) {
+      pruneState[candidate.id] = now;
+      writeStateAtomic(pFile, pruneState);
+      sessionState.lastNudgeAt = now;
+      writeStateAtomic(sessionFile, sessionState);
+      recordNudge(sessionId, "prune", now);
     }
 
-    return { shouldNudge: false };
+    return {
+      shouldNudge: true,
+      type: "prune",
+      skillId: candidate.id,
+      additionalContext,
+    };
   }
 
-  if (!nudgeAllowed(sessionId, now)) {
+  if (packComplete || !nudgeAllowed(sessionId, now)) {
     return { shouldNudge: false };
   }
 
