@@ -53,7 +53,7 @@ jobs:
       # catches missing `files` entries, broken bin paths, or stray stdout chatter.
       - name: Pack and smoke-test release tarball
         run: |
-          TGZ="$(npm pack --json | node -e "const a = JSON.parse(require('fs').readFileSync(0,'utf8')); console.log(a[0].filename);")"
+          TGZ="$(npm pack --silent | tail -n 1)"
           ls -lh "$TGZ"
           TMP="$(mktemp -d)"
           npm install --prefix "$TMP" --no-audit --no-fund "./$TGZ"
