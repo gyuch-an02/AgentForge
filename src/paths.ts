@@ -12,11 +12,16 @@ export function currentPlatform(): Platform {
   throw new Error(`unsupported platform: ${p}`);
 }
 
+export function claudeConfigDir(): string {
+  const custom = process.env["CLAUDE_CONFIG_DIR"]?.trim();
+  return custom ? custom : join(homedir(), ".claude");
+}
+
 export function claudeCodeSkillsDir(): string {
   if (process.env["CLAUDE_OMAKASE_SKILLS_DIR"]) {
     return process.env["CLAUDE_OMAKASE_SKILLS_DIR"];
   }
-  return join(homedir(), ".claude", "skills");
+  return join(claudeConfigDir(), "skills");
 }
 
 export function omakaseStateDir(): string {

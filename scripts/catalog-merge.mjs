@@ -131,13 +131,65 @@ export function dedupeEntries(entries, previousIds) {
     return [...out, ...byKey.values()];
   };
   const norm = (s) => String(s ?? "").toLowerCase().replace(/\s+/g, " ").trim();
+  const normAlnum = (s) =>
+    String(s ?? "")
+      .toLowerCase()
+      .replace(/[^a-z0-9가-힣\u4e00-\u9fff]+/g, " ")
+      .replace(/\s+/g, " ")
+      .trim();
+  const wordSet = (s) => new Set(normAlnum(s).split(" ").filter((w) => w.length >= 2));
+  const jaccard = (a, b) => {
+    if (a.size === 0 || b.size === 0) return 0;
+    let inter = 0;
+    for (const x of a) if (b.has(x)) inter++;
+    return inter / (a.size + b.size - inter);
+  };
+
   const sameFile = pass(entries, (e) => repoPathKey(e.install?.skill_files?.[0]?.source));
   const sameContent = pass(sameFile, (e) => {
-    const d = norm(e.description);
+    const d = normAlnum(e.description);
     // Short descriptions collide by accident ("A test skill"); only trust long ones.
     return d.length >= 40 ? `${norm(e.name)}\0${d}` : null;
   });
-  return sameContent.sort((a, b) => a.id.localeCompare(b.id));
+
+  // Third pass: near-duplicate descriptions within the same skill name (e.g.
+  // mirrors/forks that only tweak punctuation, version tags, or 1-2 words).
+  // Kept conservative (Jaccard >= 0.85 over >= 8 tokens) so genuinely distinct
+  // repo-specific skills sharing a generic name are not collapsed.
+  const byName = new Map();
+  for (const e of sameContent) {
+    const n = norm(e.name);
+    if (!byName.has(n)) byName.set(n, []);
+    byName.get(n).push(e);
+  }
+  const nearDeduped = [];
+  for (const group of byName.values()) {
+    if (group.length < 2) {
+      nearDeduped.push(...group);
+      continue;
+    }
+    const clusters = [];
+    for (const e of group) {
+      const desc = normAlnum(e.description);
+      const words = desc.length >= 40 ? wordSet(desc) : null;
+      let merged = false;
+      if (words && words.size >= 8) {
+        for (const c of clusters) {
+          if (c.words && c.words.size >= 8 && jaccard(words, c.words) >= 0.85) {
+            const win = better(c.entry, e);
+            c.entry = absorb(win, win === c.entry ? e : c.entry, previousIds);
+            c.words = wordSet(c.entry.description);
+            merged = true;
+            break;
+          }
+        }
+      }
+      if (!merged) clusters.push({ entry: e, words });
+    }
+    for (const c of clusters) nearDeduped.push(c.entry);
+  }
+
+  return nearDeduped.sort((a, b) => a.id.localeCompare(b.id));
 }
 
 /**

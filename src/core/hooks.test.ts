@@ -13,6 +13,7 @@ function withIsolatedEnv(t: Parameters<typeof test>[1]) {
     process.env[k] = v;
   };
   set("HOME", root);
+  set("CLAUDE_CONFIG_DIR", "");
   set("XDG_CACHE_HOME", join(root, "cache"));
   set("XDG_DATA_HOME", join(root, "data"));
   set("CLAUDE_OMAKASE_SKILLS_DIR", join(root, "skills"));

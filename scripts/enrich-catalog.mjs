@@ -19,6 +19,7 @@
 //   node scripts/enrich-catalog.mjs
 //
 //   node scripts/enrich-catalog.mjs --force        # re-enrich entries that already have terms
+//   node scripts/enrich-catalog.mjs --ids a,b      # re-enrich ONLY specific entry ids (implies force)
 //   node scripts/enrich-catalog.mjs --limit 20     # only the first 20 (smoke test)
 //   node scripts/enrich-catalog.mjs --dry-run      # don't write catalog.json
 //
@@ -176,12 +177,38 @@ async function enrichOne(entry, cfg) {
   return mergeTerms(entry, parseTerms(content));
 }
 
+/**
+ * Pick which catalog entries to enrich.
+ * - `ids`: explicit comma-separated or array list of entry ids (implies force).
+ * - Otherwise, unenriched entries (or all when `force`), sorted by `installs` desc.
+ */
+export function selectEntriesToEnrich(entries, { force = false, ids = [], limit = Infinity } = {}) {
+  const idList = (Array.isArray(ids) ? ids : String(ids ?? "").split(","))
+    .map((s) => s.trim())
+    .filter(Boolean);
+  let todo;
+  let missingIds = [];
+  if (idList.length > 0) {
+    const wanted = new Set(idList);
+    todo = entries.filter((e) => wanted.has(e.id));
+    const found = new Set(todo.map((e) => e.id));
+    missingIds = idList.filter((id) => !found.has(id));
+  } else {
+    todo = entries.filter((e) => force || !Array.isArray(e.search_terms) || e.search_terms.length === 0);
+  }
+  todo = [...todo].sort((a, b) => (b.installs ?? 0) - (a.installs ?? 0));
+  const slice = Number.isFinite(limit) ? todo.slice(0, limit) : todo;
+  return { todo, slice, missingIds };
+}
+
 async function main() {
   const args = process.argv.slice(2);
   const force = args.includes("--force");
   const dryRun = args.includes("--dry-run");
   const limitIdx = args.indexOf("--limit");
   const limit = limitIdx >= 0 ? Number(args[limitIdx + 1]) : Infinity;
+  const idsIdx = args.indexOf("--ids");
+  const ids = idsIdx >= 0 && args[idsIdx + 1] ? args[idsIdx + 1].split(",") : [];
 
   const repoRoot = dirname(dirname(fileURLToPath(import.meta.url)));
 
@@ -212,10 +239,10 @@ async function main() {
 
   // Most-installed first, so a --limit (the daily CI cap) spends itself on the
   // skills the proactive hook can actually suggest.
-  const todo = entries
-    .filter((e) => force || !Array.isArray(e.search_terms) || e.search_terms.length === 0)
-    .sort((a, b) => (b.installs ?? 0) - (a.installs ?? 0));
-  const slice = Number.isFinite(limit) ? todo.slice(0, limit) : todo;
+  const { todo, slice, missingIds } = selectEntriesToEnrich(entries, { force, ids, limit });
+  if (missingIds.length > 0) {
+    console.error(`enrich-catalog: unknown --ids: ${missingIds.join(", ")}`);
+  }
   console.log(
     `Enriching ${slice.length} entr${slice.length === 1 ? "y" : "ies"} ` +
       `(of ${entries.length}; ${todo.length} need it) via ${cfg.model} …`

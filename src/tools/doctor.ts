@@ -162,11 +162,21 @@ function skillMdSize(path: string): number {
   }
 }
 
+function isDirOrSymlinkDir(root: string, entry: { name: string; isDirectory(): boolean; isSymbolicLink(): boolean }): boolean {
+  if (entry.isDirectory()) return true;
+  if (!entry.isSymbolicLink()) return false;
+  try {
+    return statSync(join(root, entry.name)).isDirectory();
+  } catch {
+    return false;
+  }
+}
+
 function readSkillIds(root: string): Set<string> {
   if (!existsSync(root)) return new Set();
   return new Set(
     readdirSync(root, { withFileTypes: true })
-      .filter((entry) => entry.isDirectory())
+      .filter((entry) => isDirOrSymlinkDir(root, entry))
       .map((entry) => entry.name)
       .filter((id) => !id.startsWith("."))
       .filter((id) => !isInternalSkillId(id))

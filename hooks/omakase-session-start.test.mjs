@@ -14,7 +14,7 @@ function run(input, env = {}) {
   const res = spawnSync("node", [HOOK], {
     input: JSON.stringify(input),
     encoding: "utf8",
-    env: { ...process.env, ...env },
+    env: { ...process.env, CLAUDE_CONFIG_DIR: "", ...env },
   });
   return res.stdout.trim();
 }
@@ -128,7 +128,7 @@ test("malformed stdin exits cleanly without output", () => {
   const res = spawnSync("node", [HOOK], {
     input: "not json",
     encoding: "utf8",
-    env: { ...process.env, HOME: freshHome() },
+    env: { ...process.env, CLAUDE_CONFIG_DIR: "", HOME: freshHome() },
   });
   assert.equal(res.status, 0);
   assert.equal(res.stdout.trim(), "");
