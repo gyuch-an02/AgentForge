@@ -215,7 +215,7 @@ async function main(): Promise<void> {
       });
       const text =
         decision.additionalContext ??
-        "[omakase session-start] Starter pack is complete and no stale skills need pruning. Stay quiet and wait for a workflow trigger.";
+        "[omakase session-start] Nothing to offer right now. Stay quiet and wait for a workflow trigger.";
       return {
         description: "Omakase Session Start Advice",
         messages: [
