@@ -19,6 +19,8 @@ jobs:
         node: ["20", "22"]
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 2
       - uses: actions/setup-node@v7
         with:
           node-version: ${{ matrix.node }}
@@ -28,6 +30,15 @@ jobs:
       - run: npm run typecheck
       - run: npm run build
       - run: npm test
+      # Pull request checkout is a merge commit. Its first parent is the base.
+      - name: Build changed web UI
+        if: github.event_name == 'pull_request' && matrix.node == '22'
+        run: |
+          if git diff --quiet HEAD^1 HEAD -- web/; then
+            exit 0
+          fi
+          npm ci --prefix web
+          npm --prefix web run build
 
   # Aggregate gate. Branch protection requires the `CI / build` check (see
   # docs/automation.md); keeping a job literally named `build` preserves that

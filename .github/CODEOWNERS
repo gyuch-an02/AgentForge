@@ -16,7 +16,7 @@ tsconfig.json        @gyuch-an02 @Jennispj
 # Content & docs (lane owner + maintainers)
 handpicked/**        @changwook06 @gyuch-an02 @Jennispj
 profiles/**          @changwook06 @gyuch-an02 @Jennispj
-omakase-chef/**      @changwook06 @gyuch-an02 @Jennispj
+skills/omakase-chef/** @changwook06 @gyuch-an02 @Jennispj
 CONTRIBUTING.md      @changwook06 @gyuch-an02 @Jennispj
 docs/**              @changwook06 @gyuch-an02 @Jennispj
 
