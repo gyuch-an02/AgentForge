@@ -48,7 +48,7 @@ speaking up.
 | **watches before speaking** | Notices when you repeat the same task three times, or ask for something an established skill does. Silent by default: at most one unprompted nudge per session, three per day. | repetition + suggest hooks |
 | **starts a new guest with a first course** | In a fresh setup, offers a four-skill starter pack as a checkbox picker. | session-start hook → `recommend_skills` |
 | **serves one dish, never a menu** | Picks the single best match and offers just that one: *Install / Not now / Never recommend*. | `find_skill` → `offer_skill` |
-| **serves nothing without your nod** | Installs only after you say yes, and tells you first whether the skill is human-verified, from an official source, or community-made. | `install_skill` |
+| **serves nothing without your nod** | Tells you first whether the skill is human-verified, from an official source, or community-made, and installs only after you say yes. | `offer_skill` → `install_skill` |
 | **cooks off the menu** | When nothing in the catalog fits, drafts a new `SKILL.md` for your task. | `propose_new_skill` |
 | **clears the plates you're done with** | Asks before removing a skill it installed that you haven't used in 30+ days. Never touches skills you wrote or got elsewhere. | session-start hook → `uninstall_skill` |
 | **remembers the regular** | Keeps your role and tools, and never re-offers what you turned down for good. | `set_profile`, `offer_skill` |
@@ -219,7 +219,7 @@ about **one** skill that:
 
 - Omakase installed (it has an install receipt),
 - was installed more than 30 days ago, and
-- hasn't been used for 30+ days. Use means invoking the skill, Claude reading its files, or naming it in a prompt; the hooks record this locally.
+- hasn't been used for 30+ days. Use means invoking the skill, Claude reading its files, or naming it in a prompt, as recorded locally by the Claude Code hooks. Idle time only counts from when that recording began, and where the hooks don't run, nothing is offered for clearing.
 
 Starter-pack staples and `omakase-chef` itself are never offered. Each skill is
 asked about at most once every 30 days, and the question spends the same
