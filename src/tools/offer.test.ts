@@ -93,6 +93,45 @@ test("offer_skill: already-declined short-circuits", async (t) => {
   assert.equal(res.mode, "already-declined");
 });
 
+test("offer_skill: picker message discloses trust status, source, and whole-directory mirror scope", async (t) => {
+  const communityEntry: Entry = {
+    ...entry("acme-pdf"),
+    verified: false,
+    homepage: "https://github.com/acme/skills/tree/main/skills/pdf",
+    install: {
+      skill_files: [
+        {
+          source: "https://raw.githubusercontent.com/acme/skills/HEAD/skills/pdf/SKILL.md",
+          target: "SKILL.md",
+        },
+      ],
+    },
+  };
+  await withState(t, [communityEntry]);
+
+  let capturedMessage = "";
+  const server = {
+    getClientCapabilities: () => ({ elicitation: {} }),
+    elicitInput: async (params: { message: string }) => {
+      capturedMessage = params.message;
+      return { action: "accept", content: { choice: "not_now" } };
+    },
+  } as never;
+
+  const res = await offer({ id: "acme-pdf" }, server);
+  assert.equal(res.mode, "declined");
+  assert.match(capturedMessage, /community \(unverified\)/i);
+  assert.match(capturedMessage, /whole-directory mirror/i);
+  assert.match(capturedMessage, /https:\/\/github\.com\/acme\/skills/);
+
+  // Non-elicitation fallback also carries structured disclosure fields
+  const askRes = await offer({ id: "acme-pdf" }, fakeServer({ elicitation: false }));
+  assert.equal(askRes.mode, "ask");
+  assert.equal(askRes.skill?.trust_label, "community (unverified)");
+  assert.match(askRes.skill?.install_scope ?? "", /whole-directory mirror/);
+  assert.equal(askRes.skill?.source_url, "https://github.com/acme/skills/tree/main/skills/pdf");
+});
+
 // --- helpers ---
 
 function entry(id: string, tags: string[] = ["misc"]): Entry {

@@ -316,6 +316,34 @@ test("install: aborts a streamed download once it exceeds the cap", async () => 
   });
 });
 
+test("install: enforces cumulative 10 MiB total download cap across multiple files", async () => {
+  await withSkillsDir(async (dir) => {
+    const originalFetch = globalThis.fetch;
+    // Three 4 MiB files: each is under the 5 MiB per-file limit, but together 12 MiB > 10 MiB total cap.
+    const fourMiB = Buffer.alloc(4 * 1024 * 1024, "a");
+    globalThis.fetch = async () => new Response(fourMiB, { status: 200 });
+    try {
+      await assert.rejects(
+        install(
+          entry({
+            install: {
+              skill_files: [
+                { source: "https://example.com/a.txt", target: "a.txt" },
+                { source: "https://example.com/b.txt", target: "b.txt" },
+                { source: "https://example.com/c.txt", target: "c.txt" },
+              ],
+            },
+          })
+        ),
+        /too large/
+      );
+      assert.equal(existsSync(join(dir, "demo-skill")), false, "no partial install on total cap breach");
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+  });
+});
+
 function escapeRegExp(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }

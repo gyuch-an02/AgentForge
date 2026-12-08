@@ -99533,7 +99533,7 @@
       "install": {
         "skill_files": [
           {
-            "source": "https://raw.githubusercontent.com/gyuch-an02/claude-omakase/main/skills/grill-me/SKILL.md",
+            "source": "https://raw.githubusercontent.com/gyuch-an02/claude-omakase/7e18a18b8b9b66c8577d51c671fd6f626f52d2ad/skills/grill-me/SKILL.md",
             "target": "SKILL.md"
           }
         ]
@@ -99557,7 +99557,16 @@
         "디자인 비판",
         "공유 이해"
       ],
-      "stars": 8
+      "stars": 8,
+      "audit": {
+        "audited_by": "Gyuchan An",
+        "audited_at": "2026-12-08",
+        "checks": [
+          "First-party starter-pack skill maintained in gyuch-an02/claude-omakase.",
+          "Install source is pinned to commit 7e18a18b8b9b66c8577d51c671fd6f626f52d2ad over HTTPS and returned HTTP 200.",
+          "Install target is a single relative SKILL.md file with no executable scripts."
+        ]
+      }
     },
     {
       "id": "gtmagents-gtm-agents-plugins-lead-nurture-orchestration-skills-lifecycle-cadence-skill-md",
@@ -112857,7 +112866,7 @@
       "install": {
         "skill_files": [
           {
-            "source": "https://raw.githubusercontent.com/openai/skills/main/skills/.curated/jupyter-notebook/SKILL.md",
+            "source": "https://raw.githubusercontent.com/openai/skills/0ed635aad23fb73b98f75e0f99f407ffcaeba4ea/skills/.curated/jupyter-notebook/SKILL.md",
             "target": "SKILL.md"
           }
         ]
@@ -112871,7 +112880,7 @@
         "audited_at": "2026-05-27",
         "checks": [
           "Publisher is the public openai/skills repository.",
-          "Install source is HTTPS and returned HTTP 200 during audit.",
+          "Install source is pinned to commit 0ed635aad23fb73b98f75e0f99f407ffcaeba4ea over HTTPS and returned HTTP 200 during audit.",
           "Install target is a single relative SKILL.md file.",
           "No install command or post-install script is executed by Omakase."
         ]
@@ -172293,7 +172302,7 @@
       "install": {
         "skill_files": [
           {
-            "source": "https://raw.githubusercontent.com/gyuch-an02/claude-omakase/main/skills/quick-review/SKILL.md",
+            "source": "https://raw.githubusercontent.com/gyuch-an02/claude-omakase/7e18a18b8b9b66c8577d51c671fd6f626f52d2ad/skills/quick-review/SKILL.md",
             "target": "SKILL.md"
           }
         ]
@@ -172316,7 +172325,16 @@
         "전체 diff 검토",
         "한 줄당 하나"
       ],
-      "stars": 8
+      "stars": 8,
+      "audit": {
+        "audited_by": "Gyuchan An",
+        "audited_at": "2026-12-08",
+        "checks": [
+          "First-party starter-pack skill maintained in gyuch-an02/claude-omakase.",
+          "Install source is pinned to commit 7e18a18b8b9b66c8577d51c671fd6f626f52d2ad over HTTPS and returned HTTP 200.",
+          "Install target is a single relative SKILL.md file with no executable scripts."
+        ]
+      }
     },
     {
       "id": "qwe1067064457-ctrl-knowledge-query-system-trae-skills-file-management-skill-md",
@@ -200592,7 +200610,7 @@
       "install": {
         "skill_files": [
           {
-            "source": "https://raw.githubusercontent.com/gyuch-an02/claude-omakase/main/skills/understand-anything/SKILL.md",
+            "source": "https://raw.githubusercontent.com/gyuch-an02/claude-omakase/7e18a18b8b9b66c8577d51c671fd6f626f52d2ad/skills/understand-anything/SKILL.md",
             "target": "SKILL.md"
           }
         ]
@@ -200616,7 +200634,16 @@
         "오류 분석",
         "시스템 이해"
       ],
-      "stars": 8
+      "stars": 8,
+      "audit": {
+        "audited_by": "Gyuchan An",
+        "audited_at": "2026-12-08",
+        "checks": [
+          "First-party starter-pack skill maintained in gyuch-an02/claude-omakase.",
+          "Install source is pinned to commit 7e18a18b8b9b66c8577d51c671fd6f626f52d2ad over HTTPS and returned HTTP 200.",
+          "Install target is a single relative SKILL.md file with no executable scripts."
+        ]
+      }
     },
     {
       "id": "unique-ag-ai-unique-sdk-unique-sdk-cli-skills-unique-cli-file-management-skill-md",
@@ -209489,7 +209516,7 @@
       "install": {
         "skill_files": [
           {
-            "source": "https://raw.githubusercontent.com/gyuch-an02/claude-omakase/main/skills/write-a-skill/SKILL.md",
+            "source": "https://raw.githubusercontent.com/gyuch-an02/claude-omakase/7e18a18b8b9b66c8577d51c671fd6f626f52d2ad/skills/write-a-skill/SKILL.md",
             "target": "SKILL.md"
           }
         ]
@@ -209513,7 +209540,16 @@
         "스킬 템플릿",
         "스킬 초안"
       ],
-      "stars": 8
+      "stars": 8,
+      "audit": {
+        "audited_by": "Gyuchan An",
+        "audited_at": "2026-12-08",
+        "checks": [
+          "First-party starter-pack skill maintained in gyuch-an02/claude-omakase.",
+          "Install source is pinned to commit 7e18a18b8b9b66c8577d51c671fd6f626f52d2ad over HTTPS and returned HTTP 200.",
+          "Install target is a single relative SKILL.md file with no executable scripts."
+        ]
+      }
     },
     {
       "id": "wrongstack-wrongstack-packages-core-skills-prompt-engineering-skill-md",

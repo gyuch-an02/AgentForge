@@ -2,7 +2,9 @@ import { z } from "zod";
 import type { Server } from "@modelcontextprotocol/sdk/server/index.js";
 import { load as loadCatalog } from "../catalog/cache.js";
 import { handle as installSkill } from "./install-skill.js";
+import { willMirrorDirectory } from "../installer/code-skills.js";
 import * as blocklist from "../blocklist.js";
+import type { Entry } from "../types.js";
 
 export const offerSkillInput = z.object({
   id: z.string().min(1).describe("Catalog entry id to offer (e.g. the best find_skill match)."),
@@ -43,6 +45,8 @@ export async function handle(args: z.infer<typeof offerSkillInput>, server: Serv
     };
   }
 
+  const info = describeApproval(entry);
+
   // Resolve the decision: explicit arg, else interactive elicitation, else ask-in-text.
   let decision = args.decision ?? null;
   if (!decision) {
@@ -50,9 +54,10 @@ export async function handle(args: z.infer<typeof offerSkillInput>, server: Serv
     if (!canElicit) {
       return {
         mode: "ask" as const,
-        skill: { id: entry.id, name: entry.name, description: entry.description, verified: entry.verified },
+        skill: info,
         next_step:
           `This client has no interactive picker. Tell the user about "${entry.name}" in one sentence with WHY, ` +
+          `disclosing trust (${info.trust_label}), install scope (${info.install_scope}), and source (${info.source_url ?? "unknown"}), ` +
           `then ask: install, not now, or never recommend it again? Call offer_skill again with decision set.`,
       };
     }
@@ -61,8 +66,11 @@ export async function handle(args: z.infer<typeof offerSkillInput>, server: Serv
     // explicit text fallback — never let it bubble up as an opaque tool error.
     let result: Awaited<ReturnType<Server["elicitInput"]>>;
     try {
+      const sourceNote = info.source_url ? ` Source: ${info.source_url}` : "";
       result = await server.elicitInput({
-        message: `Install "${entry.name}"? — ${clip(entry.description)}`,
+        message:
+          `Install "${entry.name}"? [${info.trust_label} | ${info.install_scope}] — ` +
+          `${clip(entry.description)}${sourceNote}`,
         requestedSchema: {
           type: "object",
           properties: {
@@ -81,11 +89,12 @@ export async function handle(args: z.infer<typeof offerSkillInput>, server: Serv
         mode: "picker-error" as const,
         id: entry.id,
         error: (err as Error).message,
-        skill: { id: entry.id, name: entry.name, description: entry.description, verified: entry.verified },
+        skill: info,
         next_step:
           `The interactive picker failed (${(err as Error).message}). TELL THE USER the picker didn't come up, ` +
-          `then describe "${entry.name}" in one sentence with WHY and ask: install, not now, or never recommend ` +
-          `it again? Call offer_skill again with decision set.`,
+          `then describe "${entry.name}" in one sentence with WHY (disclosing ${info.trust_label}, ${info.install_scope}, ` +
+          `source ${info.source_url ?? "unknown"}) and ask: install, not now, or never recommend it again? ` +
+          `Call offer_skill again with decision set.`,
       };
     }
     if (result.action !== "accept" || !result.content) {
@@ -97,7 +106,14 @@ export async function handle(args: z.infer<typeof offerSkillInput>, server: Serv
 
   if (decision === "install") {
     const r = await installSkill({ id: entry.id, force: false, inputs: {} });
-    return { mode: "installed" as const, id: entry.id, skill_dir: r.skill_dir, next_step: r.next_step };
+    return {
+      mode: "installed" as const,
+      id: entry.id,
+      skill_dir: r.skill_dir,
+      ...(r.warning ? { warning: r.warning } : {}),
+      ...(r.setup_hints && r.setup_hints.length > 0 ? { setup_hints: r.setup_hints } : {}),
+      next_step: r.next_step,
+    };
   }
   if (decision === "never") {
     blocklist.add(entry.id);
@@ -111,6 +127,32 @@ export async function handle(args: z.infer<typeof offerSkillInput>, server: Serv
     mode: "declined" as const,
     id: entry.id,
     next_step: "User passed for now (not blocked). Move on; you may offer it again later.",
+  };
+}
+
+function describeApproval(entry: Entry) {
+  const trustLabel = entry.verified
+    ? "human-verified"
+    : entry.source_trust === "official"
+      ? "official-source (not human-audited)"
+      : "community (unverified)";
+  const declaredCount = entry.install.skill_files?.length ?? 0;
+  const installScope = willMirrorDirectory(entry)
+    ? "whole-directory mirror (GitHub subdirectory, scripts & references included)"
+    : declaredCount <= 1
+      ? "single file (SKILL.md)"
+      : `${declaredCount} declared files`;
+  const sourceUrl =
+    entry.homepage ?? entry.source.origin ?? entry.install.skill_files?.[0]?.source ?? null;
+
+  return {
+    id: entry.id,
+    name: entry.name,
+    description: entry.description,
+    verified: entry.verified,
+    trust_label: trustLabel,
+    install_scope: installScope,
+    source_url: sourceUrl,
   };
 }
 

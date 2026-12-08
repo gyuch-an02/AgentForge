@@ -15,7 +15,7 @@
   "install": {
     "skill_files": [
       {
-        "source": "https://raw.githubusercontent.com/openai/skills/main/skills/.curated/jupyter-notebook/SKILL.md",
+        "source": "https://raw.githubusercontent.com/openai/skills/0ed635aad23fb73b98f75e0f99f407ffcaeba4ea/skills/.curated/jupyter-notebook/SKILL.md",
         "target": "SKILL.md"
       }
     ]
@@ -29,7 +29,7 @@
     "audited_at": "2026-05-27",
     "checks": [
       "Publisher is the public openai/skills repository.",
-      "Install source is HTTPS and returned HTTP 200 during audit.",
+      "Install source is pinned to commit 0ed635aad23fb73b98f75e0f99f407ffcaeba4ea over HTTPS and returned HTTP 200 during audit.",
       "Install target is a single relative SKILL.md file.",
       "No install command or post-install script is executed by Omakase."
     ]

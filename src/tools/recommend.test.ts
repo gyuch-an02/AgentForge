@@ -353,9 +353,68 @@ test("recommend_skills: picker accept installs exactly the checked starter skill
   assert.equal(res.starter_pack, "starter-pack");
   const ids = res.installed.map((i) => i.id).sort();
   assert.deepEqual(ids, ["grill-me", "write-a-skill"]);
+  assert.deepEqual(res.failed, []);
   assert.ok(existsSync(join(skillsDir, "grill-me", "SKILL.md")), "checked skill landed");
   assert.ok(existsSync(join(skillsDir, "write-a-skill", "SKILL.md")));
   assert.equal(existsSync(join(skillsDir, "quick-review")), false, "unchecked skill not installed");
+});
+
+test("recommend_skills: picker reports total install failure accurately (never claims installed)", async (t) => {
+  await withIsolatedOmakaseState(t, [
+    starterEntry({ id: "fail-a", name: "Fail A", description: "Fails.", tags: ["starter-pack"] }),
+    starterEntry({ id: "fail-b", name: "Fail B", description: "Fails.", tags: ["starter-pack"] }),
+  ]);
+  const origFetch = globalThis.fetch;
+  globalThis.fetch = async () => new Response("server error", { status: 503 });
+  t.after(() => {
+    globalThis.fetch = origFetch;
+  });
+
+  const res = await handle(
+    recommendInput.parse({}),
+    fakeServer({
+      elicitation: true,
+      elicitResult: { action: "accept", content: { "fail-a": true, "fail-b": true } },
+    })
+  );
+
+  assert.equal(res.mode, "install-failed");
+  assert.deepEqual(res.installed, []);
+  assert.equal(res.failed.length, 2);
+  assert.match(res.next_step, /FAILED to install/i);
+  assert.doesNotMatch(res.next_step, /^Installed \d+ skill/i);
+});
+
+test("recommend_skills: picker separates partial failures and preserves install warnings/setup_hints", async (t) => {
+  const okWithReq: Entry = {
+    ...offlineStarter("needs-bin"),
+    requirements: ["bin:definitely-nonexistent-starter-tool-xyz"],
+  };
+  const broken = starterEntry({ id: "fail-one", name: "Fail One", description: "Fails.", tags: ["starter-pack"] });
+  await withIsolatedOmakaseState(t, [okWithReq, broken]);
+
+  const origFetch = globalThis.fetch;
+  globalThis.fetch = async () => new Response("not found", { status: 404 });
+  t.after(() => {
+    globalThis.fetch = origFetch;
+  });
+
+  const res = await handle(
+    recommendInput.parse({}),
+    fakeServer({
+      elicitation: true,
+      elicitResult: { action: "accept", content: { "needs-bin": true, "fail-one": true } },
+    })
+  );
+
+  assert.equal(res.mode, "installed");
+  assert.equal(res.installed.length, 1);
+  assert.equal(res.installed[0]?.id, "needs-bin");
+  assert.match(res.installed[0]?.warning ?? "", /Missing prerequisites/);
+  assert.equal(res.failed.length, 1);
+  assert.equal(res.failed[0]?.id, "fail-one");
+  assert.match(res.next_step, /Installed 1 skill\(s\).*1 FAILED/i);
+  assert.match(res.next_step, /warnings \/ prerequisite setup/i);
 });
 
 test("recommend_skills: gap picker installs the checked missing staples", async (t) => {
