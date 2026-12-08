@@ -8,13 +8,18 @@ import { handle as listInstalled } from "./list-installed.js";
 
 test("doctor: healthy skill = non-empty SKILL.md + receipt", async (t) => {
   const env = await withState(t);
-  await installSkill(env, "good-skill", "# real content\n");
+  await installSkill(
+    env,
+    "good-skill",
+    "---\nname: good-skill\ndescription: A valid skill.\n---\n# real content\n"
+  );
 
   const res = await doctor();
   const skill = res.skills.find((s) => s.id === "good-skill");
   assert.ok(skill);
   assert.equal(skill.skill_md_exists, true);
   assert.equal(skill.skill_md_empty, false);
+  assert.equal(skill.skill_md_has_description, true);
   assert.equal(skill.receipt_exists, true);
   assert.equal(res.healthy, 1);
   assert.equal(res.issues, 0);
@@ -49,6 +54,7 @@ test("doctor: a skill with missing binary or env requirement is flagged as needs
   const env = await withState(t);
   const skillMdWithReq = `---
 name: missing-tool-skill
+description: Skill requiring setup.
 requirements:
   - bin:definitely-nonexistent-tool-999
   - env:OMAKASE_DOCTOR_MISSING_TOKEN

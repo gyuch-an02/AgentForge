@@ -6,6 +6,7 @@ import { claudeCodeSkillsDir, installedRecordsDir } from "../paths.js";
 import { isInternalSkillId } from "../internal-skills.js";
 import type { InstalledRecord } from "../types.js";
 import { checkRequirements, extractRequirements } from "../prerequisites.js";
+import { parseFrontmatter, readFrontmatterScalar } from "../adapters/github-skills.js";
 
 // unmanaged: a skill Omakase did not install (hand-written, copied, another
 // installer). Not an issue, and uninstall_skill refuses it without `force`.
@@ -18,6 +19,8 @@ export interface SkillHealth {
   skill_md_exists: boolean;
   /** SKILL.md exists but is zero bytes — Claude Code silently ignores it. */
   skill_md_empty: boolean;
+  /** SKILL.md starts with YAML frontmatter containing a non-empty description. */
+  skill_md_has_description: boolean;
   receipt_exists: boolean;
   in_catalog: boolean;
   catalog_version?: string;
@@ -25,6 +28,7 @@ export interface SkillHealth {
   requirements?: string[];
   missing_requirements?: string[];
   setup_hints?: string[];
+  warnings?: string[];
 }
 
 export interface DoctorResult {
@@ -41,7 +45,7 @@ export interface DoctorResult {
 
 export const doctorInput = z.object({}).strict();
 
-export const doctorDescription = `Check installed Claude skills for missing or empty SKILL.md files, missing prerequisites, and Omakase installs whose files are gone. Skills Omakase did not install are reported as "unmanaged", not as issues.
+export const doctorDescription = `Check installed Claude skills for missing or empty SKILL.md files, missing prerequisites, and Omakase installs whose files are gone. Skills missing a YAML frontmatter description receive a warning, and skills Omakase did not install are reported as "unmanaged", not as issues.
 
 When to call:
   - The user asks whether their Claude skill installation is healthy.
@@ -87,8 +91,16 @@ export async function handle(): Promise<DoctorResult> {
     }
     const reqs = extractRequirements(catalogEntry, skillMdContent);
     const reqStatus = checkRequirements(reqs);
+    const skillMdHasDescription =
+      skillMdExists &&
+      !skillMdEmpty &&
+      Boolean(readFrontmatterScalar(parseFrontmatter(skillMdContent), "description"));
     const receiptExists = existsSync(join(receiptsRoot, `${id}.json`));
     const isBroken = !skillMdExists || skillMdEmpty;
+    const warnings =
+      skillMdExists && !skillMdEmpty && !skillMdHasDescription
+        ? ["SKILL.md is missing a YAML frontmatter description; Claude may not know when to trigger this skill."]
+        : [];
     const status: SkillHealthStatus = isBroken
       ? "broken"
       : !receiptExists
@@ -103,6 +115,7 @@ export async function handle(): Promise<DoctorResult> {
       skill_dir: skillDir,
       skill_md_exists: skillMdExists,
       skill_md_empty: skillMdEmpty,
+      skill_md_has_description: skillMdHasDescription,
       receipt_exists: receiptExists,
       in_catalog: catalogEntry !== undefined,
       catalog_version: catalogEntry?.version,
@@ -110,6 +123,7 @@ export async function handle(): Promise<DoctorResult> {
       ...(reqs.length > 0 ? { requirements: reqs } : {}),
       ...(!reqStatus.satisfied ? { missing_requirements: reqStatus.missing } : {}),
       ...(reqStatus.setupHints.length > 0 ? { setup_hints: reqStatus.setupHints } : {}),
+      ...(warnings.length > 0 ? { warnings } : {}),
     };
   });
   const healthy = skills.filter((skill) => skill.status === "healthy").length;

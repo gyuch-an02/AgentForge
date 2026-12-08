@@ -103,7 +103,11 @@ test("doctor_skills: reports healthy vs broken installs", async (t) => {
 
   // Healthy: dir + SKILL.md + receipt, and in catalog.
   await mkdir(join(env.skillsDir, "grill-me"), { recursive: true });
-  await writeFile(join(env.skillsDir, "grill-me", "SKILL.md"), "x", "utf8");
+  await writeFile(
+    join(env.skillsDir, "grill-me", "SKILL.md"),
+    "---\nname: grill-me\ndescription: Stress-test plans.\n---\n",
+    "utf8"
+  );
   await mkdir(env.receiptsDir, { recursive: true });
   await writeFile(
     join(env.receiptsDir, "grill-me.json"),
@@ -122,6 +126,7 @@ test("doctor_skills: reports healthy vs broken installs", async (t) => {
   const byId = new Map(result.skills.map((s) => [s.id, s]));
   const healthy = byId.get("grill-me")!;
   assert.equal(healthy.skill_md_exists, true);
+  assert.equal(healthy.skill_md_has_description, true);
   assert.equal(healthy.receipt_exists, true);
   assert.equal(healthy.in_catalog, true);
   assert.equal(healthy.catalog_version, "2");
@@ -157,6 +162,51 @@ test("doctor_skills: ignores orphan hidden staging directories", async (t) => {
   assert.equal(result.total, 0);
   assert.equal(result.healthy, 0);
   assert.equal(result.issues, 0);
+});
+
+test("doctor_skills: checks SKILL.md frontmatter description", async (t) => {
+  const env = await isolate(t, []);
+  await mkdir(env.receiptsDir, { recursive: true });
+
+  const cases = [
+    {
+      id: "valid-fm",
+      content: "---\nname: valid-fm\ndescription: Triggers when testing.\n---\nBody\n",
+      expectedHasDesc: true,
+    },
+    {
+      id: "no-fm",
+      content: "# Plain markdown without frontmatter\n",
+      expectedHasDesc: false,
+    },
+    {
+      id: "missing-desc",
+      content: "---\nname: missing-desc\n---\nBody\n",
+      expectedHasDesc: false,
+    },
+  ];
+
+  for (const c of cases) {
+    await mkdir(join(env.skillsDir, c.id), { recursive: true });
+    await writeFile(join(env.skillsDir, c.id, "SKILL.md"), c.content, "utf8");
+    await writeFile(
+      join(env.receiptsDir, `${c.id}.json`),
+      JSON.stringify({ id: c.id, source_version: "1" }),
+      "utf8"
+    );
+  }
+
+  const result = await doctor();
+  assert.equal(result.total, 3);
+  assert.equal(result.healthy, 3);
+  assert.equal(result.issues, 0);
+
+  const byId = new Map(result.skills.map((s) => [s.id, s]));
+  for (const c of cases) {
+    const skill = byId.get(c.id);
+    assert.equal(skill?.skill_md_has_description, c.expectedHasDesc, c.id);
+    assert.equal(Boolean(skill?.warnings?.length), !c.expectedHasDesc, c.id);
+  }
 });
 
 interface Env {
