@@ -20,7 +20,7 @@ We aim to acknowledge within **72 hours** and ship a fix or mitigation within **
 
 - **Malicious catalog entry → arbitrary code execution.** An attacker submits an adapter PR or `handpicked/` overlay whose `skill_files` source URL points at attacker-controlled content. Mitigation: every `verified: true` flag goes through human review; community entries display the source URL before install; the MCP server never auto-installs without explicit Claude→user approval.
 - **Skill file write outside the sandbox.** A bug in `installer/code-skills.ts` could write outside `~/.claude/skills/<id>/`. Mitigation: target paths are resolved and rejected if they escape the per-id directory. Adding to the write path requires tests.
-- **Profile / observation data exfiltration.** Mitigation: data stays on disk under `~/.local/share` and `~/.config`; the MCP server makes no outbound calls beyond the catalog refresh and skill file downloads.
+- **Profile / observation data exfiltration.** Mitigation: data stays on disk under `$CLAUDE_CONFIG_DIR` (default `~/.claude`), `~/.local/share`, and `~/.config`; outbound calls are limited to the public catalog refresh (`raw.githubusercontent.com`), user-approved skill downloads (`api.github.com` / HTTPS `skill_files`), and package-name existence checks (`registry.npmjs.org` / `pypi.org`) when validating a draft in `propose_new_skill`.
 
 Out of scope:
 
@@ -32,9 +32,11 @@ Out of scope:
 
 | Path | Purpose |
 |---|---|
-| `~/.claude/skills/<id>/` | Skill files dropped by `install_skill`. Removed by hand or by deleting the corresponding install receipt. |
+| `$CLAUDE_CONFIG_DIR/skills/<id>/` (default `~/.claude/skills/<id>/`) | Skill files dropped by `install_skill` (or drafted by `propose_new_skill`). |
+| `$CLAUDE_CONFIG_DIR/omakase-state/` | Local hook state (`nudges.json`, `repetition.json`, `suggest.json`, `session.json`, `usage.json`, `prune.json`). |
 | `~/.config/claude-omakase/profile.json` | User profile. |
 | `~/.local/share/claude-omakase/installed/<id>.json` | Install receipts. |
+| `~/.local/share/claude-omakase/declined.json` | Permanently declined ("never recommend") skill ids. |
 | `~/.cache/claude-omakase/catalog.json` | Cached catalog with 6h TTL. |
 
 Nothing else.

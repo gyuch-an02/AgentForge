@@ -9,6 +9,16 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## [Unreleased]
 
+## [0.9.3] — 2026-12-08
+
+### Fixed
+- **Starter-pack picker reports install failures and warnings accurately (`src/tools/recommend.ts`).** Separates `installed` from `failed`, returns `mode: "install-failed"` when every selected skill fails instead of claiming installs succeeded, and preserves per-skill `warning` and `setup_hints` in `next_step`.
+- **All `verified` entries are pinned to immutable 40-char commit SHAs with audit records.** Pinned `handpicked/jupyter-notebook.json` and the four starter-pack overlays to verified commit SHAs, added `audit` blocks to all starter packs, and tightened `scripts/catalog-contract.test.mjs` to enforce SHA pinning, `audit` metadata, and exact `skill_files` parity.
+- **Approval disclosure & cumulative download size cap (`src/tools/offer.ts`, `src/installer/code-skills.ts`).** `offer_skill` now discloses trust status (`human-verified` / `official-source` / `community (unverified)`), source URL, and install scope (single file vs whole-directory mirror) in both interactive pickers and text fallbacks. `code-skills.ts` enforces the 10 MiB total cap across actual downloaded bytes, not just tree metadata.
+- **Local web server hardened (`src/web-server.ts`).** Restricts CORS to loopback origins (`localhost`/`127.0.0.1`/`[::1]` or `OMAKASE_WEB_ORIGINS`), rejects cross-origin and non-JSON mutating requests (403/415), and validates `POST /api/profile` with `setProfileInput.strict()` (400 on invalid payloads).
+- **Plugin–MCP server version pinning & release tarball smoke gate.** `.mcp.json` pins `claude-omakase@<version>` (enforced by `scripts/installer-contract.test.mjs`), `package.json` removes unbuilt `web/dist` and aligns `engines.node` to `>=20.12`, and `.github/workflows/publish.yml` runs full tests plus a clean-directory `npm pack` tarball handshake smoke test before publishing.
+- **Installer & governance alignment.** `src/cli/install.ts` and `install.sh` enforce Node `20.12+` and honor `CLAUDE_CONFIG_DIR` (`install.sh` now downloads into a staging directory before swapping atomically). `.github/workflows/adapter-auto-merge.yml` verifies all changed files stay strictly under `src/adapters/*`. Updated `README.md` (host support matrix + complete privacy/outbound disclosure), `SECURITY.md`, `docs/contributor-quickstart.md`, and `.github/PULL_REQUEST_TEMPLATE.md`.
+
 ## [0.9.2] — 2026-12-08
 
 ### Fixed

@@ -21,6 +21,36 @@ jobs:
       contains(github.event.pull_request.labels.*.name, 'adapter')
     runs-on: ubuntu-latest
     steps:
+      - name: Verify PR only modifies adapter paths
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          FILES="$(gh api --paginate "repos/$REPO/pulls/$PR_NUMBER/files" --jq '.[].filename')"
+          if [ -z "$FILES" ]; then
+            echo "::error::PR has no changed files — refusing auto-merge."
+            exit 1
+          fi
+          HAS_ADAPTER=0
+          while IFS= read -r f; do
+            [ -z "$f" ] && continue
+            case "$f" in
+              src/adapters/*)
+                HAS_ADAPTER=1
+                ;;
+              *)
+                echo "::error::Disallowed path for adapter auto-merge: $f (requires human review)"
+                exit 1
+                ;;
+            esac
+          done <<< "$FILES"
+          if [ "$HAS_ADAPTER" -ne 1 ]; then
+            echo "::error::PR touches no files under src/adapters/ — refusing auto-merge."
+            exit 1
+          fi
+          echo "All changed files are strictly under src/adapters/."
+
       - name: Enable auto-merge after required checks pass
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
