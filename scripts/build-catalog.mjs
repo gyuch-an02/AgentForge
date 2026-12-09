@@ -27,8 +27,10 @@ import {
   dedupeEntries,
   dropBlockedRepos,
   repoPathKey,
+  stripSeedQueryTerms,
 } from "./catalog-merge.mjs";
 import { loadDotEnv } from "./enrich-catalog.mjs";
+import { applyWhenCache } from "./when-cache.mjs";
 
 const repoRoot = dirname(dirname(fileURLToPath(import.meta.url)));
 
@@ -52,6 +54,7 @@ const ROLLING_SAMPLE_ADAPTERS = ["github-skills"];
 
 // Build the TS first so we can import adapter logic from dist/.
 const { fetchAllDetailed } = await import(join(repoRoot, "dist", "adapters", "index.js"));
+const { INTENT_SEEDS } = await import(join(repoRoot, "dist", "adapters", "skillsmp.js"));
 
 if (adapterNames.length > 0) {
   console.log(`Fetching from selected adapter(s): ${adapterNames.join(", ")} …`);
@@ -88,8 +91,15 @@ if (failedAdapters.length > 0) {
     `\n⚠️  adapter(s) produced nothing: ${failedAdapters.join(", ")} — their previous entries were kept.`
   );
 }
-const enriched = carryOverEnrichment(previousEntries, withCarried);
-const starred = await fillRepoStars(enriched);
+// The previous (published) catalog may still hold seed-query-only terms from the
+// old skillsmp adapter; carrying them forward would bring the pollution back.
+const enriched = stripSeedQueryTerms(carryOverEnrichment(previousEntries, withCarried), INTENT_SEEDS);
+// Re-apply cached "when would you use this" lines (free; keyed by a hash of the entry
+// text, so a changed description loses its stale line). See scripts/generate-when.mjs.
+const whenCachePath = join(repoRoot, "scripts", "when-cache.json");
+const whenCache = existsSync(whenCachePath) ? JSON.parse(readFileSync(whenCachePath, "utf8")) : {};
+const withWhen = applyWhenCache(enriched, whenCache);
+const starred = await fillRepoStars(withWhen);
 const deduped = dedupeEntries(starred, new Set((previousEntries ?? []).map((e) => e.id)));
 console.log(`Deduped mirrors/duplicates: ${starred.length} → ${deduped.length}`);
 const blockedRepos = JSON.parse(await readFile(new URL("./blocked-repos.json", import.meta.url), "utf8")).repos;

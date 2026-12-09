@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { renderSkillTable, renderChecklist, type RenderRow } from "./render.js";
+import { renderSkillTable, renderChecklist, compactLine, type RenderRow } from "./render.js";
 
 const rows: RenderRow[] = [
   {
@@ -70,4 +70,24 @@ test("renderChecklist: emits checkbox lines, top pick marked", () => {
 
 test("renderChecklist: empty input says the pack is complete", () => {
   assert.match(renderChecklist([]), /complete/);
+});
+
+
+test("compactLine: one line, id|description, verified marked, pipes and newlines neutralised", () => {
+  assert.equal(compactLine({ id: "a", description: "Does a thing\nover two lines" }), "a|Does a thing over two lines");
+  assert.equal(compactLine({ id: "a", description: "x y z", verified: true }), "a|✓ x y z");
+  assert.equal(compactLine({ id: "a|b", description: "uses | pipes" }), "a/b|uses / pipes");
+});
+
+test("compactLine: strips the 'Use this skill whenever…' lead-in and clips long text", () => {
+  const line = compactLine({
+    id: "docx",
+    description: "Use this skill whenever the user wants to create, read, edit, or manipulate Word documents (.docx files) or Word templates and a very long tail " + "x".repeat(200),
+  });
+  assert.ok(line.startsWith("docx|create, read, edit"), line);
+  assert.ok(line.length <= "docx|".length + 110, `clipped (${line.length})`);
+});
+
+test("compactLine: keeps the original text when stripping would leave almost nothing", () => {
+  assert.equal(compactLine({ id: "a", description: "Use this skill" }), "a|Use this skill");
 });

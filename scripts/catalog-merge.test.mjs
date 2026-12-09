@@ -7,6 +7,7 @@ import {
   dedupeEntries,
   repoPathKey,
   dropBlockedRepos,
+  stripSeedQueryTerms,
 } from "./catalog-merge.mjs";
 
 const skill = (id, repoPath, extra = {}) => ({
@@ -226,4 +227,28 @@ test("dropBlockedRepos: drops a blocked repo or repo path, keeps the rest", () =
   const c = skillAt("c", "https://raw.githubusercontent.com/cisco-ai-defense/skill-scanner/main/skills/real/SKILL.md");
   const out = dropBlockedRepos([a, b, c], ["asgeirtj/system_prompts_leaks", "cisco-ai-defense/skill-scanner/evals"]);
   assert.deepEqual(out.map((e) => e.id), ["c"]);
+});
+
+test("stripSeedQueryTerms: drops terms that are only skillsmp seed queries, keeps real enrichment", () => {
+  const seeds = ["file management", "sql", "browser automation"];
+  const out = stripSeedQueryTerms(
+    [
+      { id: "docx", search_terms: ["file management"] },
+      { id: "two", search_terms: ["SQL", "file management"] },
+      { id: "enriched", search_terms: ["sql", "database", "쿼리"] },
+      { id: "plain" },
+    ],
+    seeds
+  );
+  assert.equal("search_terms" in out[0], false, "seed-only entry loses its terms");
+  assert.equal("search_terms" in out[1], false, "case-insensitive, all terms are seeds");
+  assert.deepEqual(out[2].search_terms, ["sql", "database", "쿼리"], "a seed word among real terms stays");
+  assert.deepEqual(out[3], { id: "plain" });
+});
+
+test("stripSeedQueryTerms: carrying the old published terms forward does not bring them back", () => {
+  const previous = [{ ...skill("x", "o/r/x"), search_terms: ["file management"] }];
+  const refreshed = [skill("x", "o/r/x")];
+  const out = stripSeedQueryTerms(carryOverEnrichment(previous, refreshed), ["file management"]);
+  assert.equal(out[0].search_terms, undefined);
 });

@@ -27,6 +27,8 @@
     "build": "tsc -p tsconfig.json",
     "build:catalog": "node --enable-source-maps scripts/build-catalog.mjs",
     "enrich:catalog": "node --enable-source-maps scripts/enrich-catalog.mjs",
+    "generate:when": "node scripts/generate-when.mjs",
+    "eval:v1": "node --import tsx scripts/eval-v1.mjs",
     "health:catalog": "node scripts/catalog-health.mjs",
     "eval:retrieval": "node scripts/eval-retrieval.mjs",
     "bench:hooks": "node scripts/bench-hooks.mjs",

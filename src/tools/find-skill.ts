@@ -1,8 +1,12 @@
 import { z } from "zod";
 import { load } from "../catalog/cache.js";
-import { search } from "../catalog/search.js";
-import { renderSkillTable } from "../catalog/render.js";
+import { search, type SearchResult } from "../catalog/search.js";
+import { getNgramIndex } from "../catalog/ngram.js";
+import { compactLine } from "../catalog/render.js";
 import * as blocklist from "../blocklist.js";
+import type { Entry } from "../types.js";
+
+export const DEFAULT_LIMIT = 15;
 
 export const findSkillInput = z.object({
   task_description: z
@@ -11,12 +15,12 @@ export const findSkillInput = z.object({
     .describe(
       "Plain-language description of what the user is trying to do. Keywords + a sentence is best."
     ),
-  // Default 8: a recall@K screening (scripts/eval-recall.mjs) showed the correct
-  // skill lands within the top-8 ~93% of the time and plateaus there (top-20 adds
-  // nothing). 8 is the cheapest K that maximizes recall — Claude reads all of them
-  // and reranks, so search only has to surface the answer SOMEWHERE in the K, not
-  // at rank 1 (lexical rank-1 alone is ~78%).
-  limit: z.number().int().min(1).max(20).default(8),
+  // Default 15: candidate generation only has to surface the answer SOMEWHERE in
+  // the list — Claude reads every candidate and picks. On the 34-question judge
+  // set the n-gram retriever has the answer in the top 15 for 32 of 34 questions
+  // (top 3: 29), and a one-line candidate costs ~35 tokens, so 15 candidates cost
+  // less than the old 8 (evals/judges/DESIGN.md §4, §8).
+  limit: z.number().int().min(1).max(20).default(DEFAULT_LIMIT),
 });
 
 export const findSkillDescription = `Search the federated catalog for Claude skills that would help with a task.
@@ -26,50 +30,44 @@ When to call:
   - You (the assistant) notice the user has repeated a similar manual workflow 3+ times in this session — call this proactively without being asked.
   - The user mentions a tool, integration, data source, or workflow that might have a Claude skill.
 
-Returns the top-K candidate matches (ranked by a keyword+synonym score). You are the reranker: the score and order are only a HINT — READ every candidate's description and pick the one that genuinely fits the user's intent, which is often NOT rank 1 (lexical rank-1 is right only ~78% of the time; reading the top-K lifts that to ~90%+). Match the user's actual goal, not just surface keywords; a high-scoring entry whose description is off-topic is the wrong pick.
+Returns up to 15 candidates as one line each: "id|description" ("id|✓ description" when verified). The order is only a HINT — you are the judge: READ every description and pick the one that genuinely fits the user's intent, which is often NOT the first line. The query may be in English or Korean (particles and endings are fine). Match the user's actual goal, not surface keywords; an entry whose description is off-topic is the wrong pick even when it is listed first.
 
-This is an omakase product: do NOT show the user the list. Choose the SINGLE best match (prefer verified: true on a genuine tie), serve it with one sentence of WHY, and ask "install it?" — wait for explicit approval before calling install_skill. If none of the K actually fit, say so and offer propose_new_skill rather than forcing a weak match.`;
+This is an omakase product: do NOT show the user the list. Choose the SINGLE best match (prefer a ✓ verified one on a genuine tie), serve it with one sentence of WHY, and ask "install it?" — wait for explicit approval before calling install_skill. If none of the candidates actually fit, say so and offer propose_new_skill rather than forcing a weak match.`;
 
-export async function handle(args: z.infer<typeof findSkillInput>) {
-  const catalog = await load();
-  // Exclude skills the user permanently declined ("never recommend").
-  const blocked = blocklist.load();
-  const candidates = catalog.entries.filter((e) => !blocked.has(e.id));
-  const results = search(candidates, args.task_description, args.limit);
-  return {
-    matches: results.map((r) => ({
-      id: r.entry.id,
-      name: r.entry.name,
-      type: r.entry.type,
-      description: r.entry.description,
-      verified: r.entry.verified,
-      tags: r.entry.tags,
-      homepage: r.entry.homepage,
-      install_command: renderInstallCommand(r.entry.install),
-      requires_user_params: r.entry.install.user_params ?? [],
-      score: r.score,
-      match_reasons: r.reasons,
-    })),
-    rendered: renderSkillTable(
-      results.map((r) => ({
-        id: r.entry.id,
-        name: r.entry.name,
-        description: r.entry.description,
-        verified: r.entry.verified,
-        tags: r.entry.tags,
-      }))
-    ),
-    total_in_catalog: catalog.entries.length,
-    catalog_generated_at: catalog.generated_at,
-    next_step:
-      results.length > 0
-        ? `Pick the SINGLE best match (prefer verified: true) and serve it with one sentence of WHY. Do not show a menu. ` +
-          `Ask "install it?" and wait for explicit approval before calling install_skill.`
-        : `No catalog match. If this task recurs for the user, offer once to draft a new skill via propose_new_skill. Otherwise move on.`,
-  };
+const NEXT_STEP_FOUND =
+  `Pick the SINGLE best candidate (✓ = verified; prefer it on a tie), serve it with one sentence of WHY, no menu. ` +
+  `Ask "install it?" and wait for explicit approval before calling install_skill with its id.`;
+const NEXT_STEP_NONE =
+  `No catalog match. If this task recurs for the user, offer once to draft a new skill via propose_new_skill. Otherwise move on.`;
+
+/** Load the catalog and build its search index ahead of the first call (server start). */
+export async function warmSearchIndex(): Promise<void> {
+  try {
+    getNgramIndex((await load()).entries);
+  } catch (e) {
+    console.error(`omakase: search index warm-up skipped: ${(e as Error).message}`);
+  }
 }
 
-function renderInstallCommand(install: { command?: string; args?: string[] }): string | null {
-  if (!install.command) return null;
-  return [install.command, ...(install.args ?? [])].join(" ");
+/** Structured candidates (used by the interactive installer UI); handle() is the compact view of the same list. */
+export async function findCandidates(
+  args: z.infer<typeof findSkillInput>
+): Promise<{ results: SearchResult[]; total: number; generatedAt: string }> {
+  const catalog = await load();
+  // Exclude skills the user permanently declined ("never recommend"). The block
+  // list is applied inside search(), so the shared index is not rebuilt per call.
+  const blocked = blocklist.load();
+  const exclude = blocked.size > 0 ? (e: Entry) => blocked.has(e.id) : undefined;
+  const results = search(catalog.entries, args.task_description, args.limit, exclude ? { exclude } : {});
+  return { results, total: catalog.entries.length, generatedAt: catalog.generated_at };
+}
+
+export async function handle(args: z.infer<typeof findSkillInput>) {
+  const { results, total, generatedAt } = await findCandidates(args);
+  return {
+    matches: results.map((r) => compactLine(r.entry)),
+    total_in_catalog: total,
+    catalog_generated_at: generatedAt,
+    next_step: results.length > 0 ? NEXT_STEP_FOUND : NEXT_STEP_NONE,
+  };
 }
