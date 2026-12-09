@@ -274,9 +274,9 @@ It shows a health dashboard for every installed skill and lets you act on them:
 │  ○ Quit
 ```
 
-- **Health check**: the statuses above, plus a newer version available in the catalog (🔄). Your own skills show as 👤 *yours*.
+- **Health check**: the statuses above, plus 🔄 when the catalog now installs a skill from a different source than the one you got (a new pinned commit, a moved file). A skill that tracks a branch changes upstream without being flagged. Your own skills show as 👤 *yours*.
 - **Install**: search the catalog by keywords (same ranking as `find_skill`) and install picked matches (multi-select). Safety notes and setup commands are printed after each install.
-- **Update**: re-downloads selected skills' files from the catalog (multi-select). Only skills Omakase installed.
+- **Update**: re-downloads selected skills' files from the catalog (multi-select). Lists every skill Omakase installed that is still in the catalog, flagged ones first.
 - **Remove**: deletes selected skills and their receipts, with a confirmation prompt. Only skills Omakase installed are listed.
 
 The same operations are available to Claude as the `find_skill`/`install_skill`, `doctor_skills`, `update_skill`, and `uninstall_skill` MCP tools.
@@ -290,7 +290,7 @@ The same operations are available to Claude as the `find_skill`/`install_skill`,
 | `install_skill` | Download and install a skill (the whole skill directory, not just `SKILL.md`) to `~/.claude/skills/<id>/`, after a safety lint; reports missing prerequisites with setup commands |
 | `recommend_skills` | Ranked suggestions based on your profile, context, and install state. With no context it drives **starter-pack onboarding** (full pack for a new user, missing staples for a returning one) via a real checkbox picker (MCP elicitation), or a Markdown checklist on clients without it |
 | `list_installed_skills` | List installed skills and install receipts |
-| `doctor_skills` | Health report per skill: `healthy` / `needs_setup` / `broken` / `unmanaged`, catalog presence and version, missing prerequisites |
+| `doctor_skills` | Health report per skill: `healthy` / `needs_setup` / `broken` / `unmanaged`, catalog presence, whether an update is available, missing prerequisites |
 | `update_skill` | Re-download a skill Omakase installed from the catalog and refresh its receipt; never overwrites your own skills |
 | `uninstall_skill` | Remove a skill Omakase installed and its receipt; refuses skills it didn't install unless you confirm (`force`) |
 | `set_profile` | Save your role, languages, and tools so recommendations improve over time |

@@ -139,6 +139,39 @@ test("doctor_skills: reports healthy vs broken installs", async (t) => {
   assert.equal(orphan.in_catalog, false);
 });
 
+test("doctor_skills: flags an update when the catalog's source moved since install", async (t) => {
+  const pinned = (id: string, sha: string): Entry => ({
+    id,
+    name: id,
+    type: "claude_code_skill",
+    description: "d",
+    tags: [],
+    verified: false,
+    author: { name: "Test" },
+    install: { skill_files: [{ source: `https://example.com/${sha}/${id}/SKILL.md`, target: "SKILL.md" }] },
+    source: { adapter: "test" },
+  });
+  // Real catalogs carry no `version`: the commit pin in the source URL is the signal.
+  const env = await isolate(t, [pinned("repinned", "bbb"), pinned("same", "aaa")]);
+  await mkdir(env.receiptsDir, { recursive: true });
+  for (const id of ["repinned", "same", "mine"]) {
+    await mkdir(join(env.skillsDir, id), { recursive: true });
+    await writeFile(join(env.skillsDir, id, "SKILL.md"), "---\ndescription: d\n---\n", "utf8");
+  }
+  for (const id of ["repinned", "same"]) {
+    await writeFile(
+      join(env.receiptsDir, `${id}.json`),
+      JSON.stringify({ id, entry_snapshot: pinned(id, "aaa") }),
+      "utf8"
+    );
+  }
+
+  const result = await doctor();
+  const flagged = Object.fromEntries(result.skills.map((s) => [s.id, s.update_available]));
+  assert.deepEqual(flagged, { mine: false, repinned: true, same: false });
+  assert.match(result.summary, /1 with a newer source in the catalog/);
+});
+
 test("doctor_skills: ignores bundled omakase-chef control skill", async (t) => {
   const env = await isolate(t, []);
 
