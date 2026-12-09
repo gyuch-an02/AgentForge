@@ -9,6 +9,25 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## [Unreleased]
 
+## [0.9.5] — 2026-12-09
+
+### Fixed
+- **An explicit skill ask or a recurring manual workflow now comes before starter-pack onboarding.** The `SessionStart` onboarding told Claude to act "before other work", so a first session that opened with a concrete recurring task spent its one nudge on the starter-pack picker. `hooks/engine.mjs` and `skills/omakase-chef/SKILL.md` now state the precedence. The 4-case behavior suite went from 3/4 to 4/4 (`evals/README.md`).
+- **Adapter auto-merge starts again.** GitHub blocks `pull_request_target` on public repositories by default (enforced 2026-12-02), so every run ended in `startup_failure`. The workflow now runs on `pull_request`; it only ever acted on same-repo branches.
+- **`CODEOWNERS` and `CONTRIBUTING.md` point at `skills/omakase-chef/`.** The old `omakase-chef/` path matched nothing, so chef changes requested no lane owner.
+
+### Changed
+- **`UserPromptSubmit` hook is about 2.5× faster.** The hook reads a compact index cache (`catalog-hook-index.json`, ~0.9 MB, validated by the catalog's mtime and size) instead of parsing the 8 MB `catalog.json`, and pre-filters candidates before scoring. Median latency went from 309 ms to 123 ms; ranking output is unchanged.
+
+### Added
+- **`npm run health:catalog`.** Reports the searchable funnel, human-verified count, proactive eligibility, per-adapter counts and freshness, EN/KO enrichment coverage, and an optional live `--probe-sample N` installability check. The daily catalog refresh writes it to the run summary.
+- **`npm run eval:retrieval`.** A bilingual (EN/KO) search and proactive-silence benchmark. Baseline: Top-3 19/20, silence 9/10.
+- **`npm run bench:hooks`.** Measures hook latency.
+- **CI builds `web/` on pull requests that change it.**
+
+### Docs
+- README explains how to confirm a plugin install with `doctor_skills` and `/hooks`. `CONTRIBUTING.md` no longer asks adapter PRs to commit `catalog.json`.
+
 ## [0.9.4] — 2026-12-08
 
 ### Fixed
