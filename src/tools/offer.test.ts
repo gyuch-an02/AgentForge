@@ -38,7 +38,7 @@ test("offer_skill: elicit 'never' blocklists and excludes from find_skill", asyn
 
   // Sanity: findable before blocking.
   const before = await findSkill({ task_description: "pullrequest review", limit: 5 });
-  assert.ok(before.matches.some((m) => m.id === "pr-helper"), "found before blocking");
+  assert.ok(before.matches.some((m) => m.startsWith("pr-helper|")), "found before blocking");
 
   const res = await offer(
     { id: "pr-helper" },
@@ -48,7 +48,7 @@ test("offer_skill: elicit 'never' blocklists and excludes from find_skill", asyn
   assert.equal(blocklist.has("pr-helper"), true);
 
   const after = await findSkill({ task_description: "pullrequest review", limit: 5 });
-  assert.equal(after.matches.some((m) => m.id === "pr-helper"), false, "excluded after 'never'");
+  assert.equal(after.matches.some((m) => m.startsWith("pr-helper|")), false, "excluded after 'never'");
 });
 
 test("offer_skill: no elicitation capability → mode ask", async (t) => {

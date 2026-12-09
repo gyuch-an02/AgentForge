@@ -272,6 +272,9 @@ async function main(): Promise<void> {
 
   const transport = new StdioServerTransport();
   await server.connect(transport);
+  // Build the search index now (once per catalog) instead of on the first
+  // find_skill call. Fire-and-forget: a missing catalog must not stop the server.
+  void findSkill.warmSearchIndex();
 }
 
 // Minimal Zod → JSON Schema. MCP clients only use a few field types.

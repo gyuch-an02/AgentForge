@@ -56,3 +56,21 @@ export function renderChecklist(rows: RenderRow[]): string {
     })
     .join("\n");
 }
+
+const COMPACT_DESC = 110;
+// Boilerplate lead-ins that carry no information about WHAT the skill does
+// ("Use this skill whenever the user wants to create, read, edit… Word documents").
+const LEAD_IN = /^(use|invoke|trigger|activate)\s+(this\s+)?(skill|tool|agent)?\s*(whenever|when|if|to|for|any\s*time)?\s*(the\s+)?(user|you)?\s*(wants?\s+to|needs?\s+to|asks?\s+(you\s+)?to|is\s+asking\s+(you\s+)?to|asks?\s+for|wants?|needs?)?\s*[:,-]?\s*/i;
+
+/**
+ * One candidate as a single line: `id|description` (verified entries read
+ * `id|✓ description`). This is the whole per-candidate payload of find_skill: the
+ * id is all install_skill needs, and the description is what Claude judges on.
+ * Roughly 4× fewer tokens than the old object-plus-table form.
+ */
+export function compactLine(r: { id: string; description: string; verified?: boolean }): string {
+  const oneLine = r.description.replace(/\s+/g, " ").trim();
+  const trimmed = oneLine.replace(LEAD_IN, "");
+  const body = clip(trimmed.length >= 12 ? trimmed : oneLine, COMPACT_DESC).replace(/\|/g, "/");
+  return `${r.id.replace(/\|/g, "/")}|${r.verified ? "✓ " : ""}${body}`;
+}

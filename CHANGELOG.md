@@ -9,6 +9,17 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## [Unreleased]
 
+### Changed
+- **`find_skill` ranks with a character n-gram index instead of per-call keyword rules (`src/catalog/ngram.ts`, `src/catalog/search.ts`).** The index is built once when the server starts (it was rebuilt on every call) and needs no particle or ending table, so Korean inflections like "크롤링해서" match. On the 34-question set recall@3 goes 18 → 29 and recall@20 24 → 32, empty results 7 → 0, and a query takes about 3 ms instead of about 220 ms. Hooks stay word-level and strict.
+- **`find_skill` returns 15 one-line candidates (`id|description`, `✓` marks verified) and no longer repeats them in a second `rendered` field.** A default call is about 705 tokens instead of about 1,329.
+
+### Fixed
+- **Wrong `search_terms` on docx and other skillsmp entries.** The adapter stored its own seed query as the entry's search terms; it no longer does, and the build strips seed-only terms (1,850 entries cleaned).
+
+### Added
+- `Entry.when` (bilingual "when to use" lines) with a content-hash cache (`scripts/when-cache.json`) and `npm run generate:when`. The default run only prints a cost estimate; `--run` makes paid model calls and is untested.
+- `npm run eval:v1` replays the 34 questions and 300 inflection variants against `find_skill`.
+
 ## [0.9.4] — 2026-12-08
 
 ### Fixed

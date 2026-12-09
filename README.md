@@ -55,7 +55,7 @@ speaking up.
 
 Every step asks first. Nothing is installed or removed without your yes.
 
-**Search that speaks your language.** `find_skill` ranks the catalog by keyword **plus LLM-generated synonyms in both English and Korean**, then returns the top candidates and lets **Claude rerank them by reading the descriptions** — so a query like `웹사이트 크롤링` or "scrape a site" both land on the right web-scraping skill, even when its description is in the other language. Search only has to surface the answer somewhere in the top few; Claude (already in the loop) picks the best fit — no extra model at serving time.
+**Search that speaks your language.** `find_skill` ranks the catalog with a **character n-gram index** (it matches Korean inflections like `크롤링해서` without a particle table), then returns 15 one-line candidates and lets **Claude rerank them by reading the descriptions** — so a query like `웹사이트 크롤링` or "scrape a site" both land on the right web-scraping skill, even when its description is in the other language. Search only has to surface the answer somewhere in the top few; Claude (already in the loop) picks the best fit — no extra model at serving time.
 
 ## Install
 

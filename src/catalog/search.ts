@@ -1,26 +1,29 @@
 // Catalog search for the MCP tools (find_skill, recommend_skills).
 //
-// The core "does the user's context match this skill's text" relevance is the
-// SHARED engine in hooks/retrieval.mjs — the SAME code the proactive
-// omakase-suggest hook uses, so an automatic suggestion and an explicit search
-// rank skills identically. It's a field-weighted term match (name/description/
-// tags/category) boosted by IDF; see that file for the model.
+// Candidate generation is the character n-gram BM25 engine in ./ngram.ts: no
+// language rules, so Korean particles and verb endings ("PDF를 엑셀로 변환해줘")
+// match the same entries as the bare keywords, and the index is built ONCE per
+// catalog instead of on every call (the old engine re-indexed ~5.4k entries per
+// question, ~220 ms). Claude reads the candidates and picks, so what matters is
+// recall in the top 15–20, not exact rank 1.
 //
-// On top of the shared relevance score this layer adds tool-specific signals the
-// hook doesn't need:
+// On top of the relevance score this layer adds tool-specific signals:
 //   exact id match            → +1000 (precise lookup by id always wins)
-//   verified (human-audited)  →   +10 tiebreaker
-//   source_trust "official"   →    +4 tiebreaker
-//   popularity (stars)        → +½·log10, capped 3.5
-//   popularity (installs)     → +½·log10, capped 3.5 (skills.sh, per-skill)
+//   verified (human-audited)  → tiebreaker
+//   source_trust "official"   → smaller tiebreaker
+//   popularity (stars)        → ½·log10, capped
+//   popularity (installs)     → ½·log10, capped (skills.sh, per-skill)
 //
-// Priors must stay below a typical relevance gap. At +25 verified / +7+7
-// popularity they decided 21 of 47 audited queries against the better match
-// ("write a changelog" → write-a-skill, on the word "write"). Tuned on ~40
-// hand-judged queries: 28/40 → 32/40 correct top-1. Ranking that still misses
-// is mostly catalog data (thin search_terms, mirrors), not these weights.
+// Priors are scaled by PRIOR_SCALE so they stay below a typical BM25 gap (a
+// typical top score is ~10–40): they decide near-ties between mirrors/duplicates,
+// never a real relevance difference. (At the old unscaled +25 they decided 21 of 47
+// audited queries against the better match.)
+//
+// The proactive hook (hooks/retrieval.mjs) deliberately keeps its own strict
+// word-level gate: silence is the default there, and n-gram recall would make it
+// speak more. See evals/judges/DESIGN.md §1-3.
 
-import { buildIndex, scoreEntryAt, tokenize } from "../../hooks/retrieval.mjs";
+import { explainMatch, getNgramIndex, ngramRank } from "./ngram.js";
 import type { Entry } from "../types.js";
 
 export interface SearchResult {
@@ -29,43 +32,61 @@ export interface SearchResult {
   reasons: string[];
 }
 
-export function search(entries: Entry[], query: string, limit = 5): SearchResult[] {
+export interface SearchOptions {
+  /** Entries to leave out (e.g. the user's blocklist). Applied after indexing, so the index stays shared. */
+  exclude?: (entry: Entry) => boolean;
+}
+
+const PRIOR_SCALE = 0.12;
+// BM25 candidates considered before the priors reorder them.
+const POOL = 60;
+
+function prior(entry: Entry): number {
+  let p = 0;
+  if (entry.verified) p += 10;
+  else if (entry.source_trust === "official") p += 4;
+  if (entry.stars && entry.stars > 0) p += Math.min(Math.log10(entry.stars + 1), 7) / 2;
+  if (entry.installs && entry.installs > 0) p += Math.min(Math.log10(entry.installs + 1), 7) / 2;
+  return p * PRIOR_SCALE;
+}
+
+export function search(
+  entries: Entry[],
+  query: string,
+  limit = 5,
+  opts: SearchOptions = {}
+): SearchResult[] {
   const exactQuery = query.trim().toLowerCase();
-  const tokens = tokenize(query);
-  if (tokens.length === 0) return [];
+  if (exactQuery.length === 0) return [];
 
-  const index = buildIndex(entries);
-  const scored: SearchResult[] = [];
+  const index = getNgramIndex(entries);
+  const hits = ngramRank(index, query, {
+    limit: Math.max(POOL, limit),
+    ...(opts.exclude ? { skip: opts.exclude } : {}),
+  });
 
-  for (let i = 0; i < entries.length; i++) {
-    const entry = entries[i]!;
-    const { score: base, reasons } = scoreEntryAt(i, tokens, index);
-    let score = base;
-    const allReasons = [...reasons];
+  const scored: SearchResult[] = hits.map((h) => ({
+    entry: h.entry,
+    score: h.score + prior(h.entry),
+    reasons: [],
+  }));
 
-    // Exact id lookup short-circuits relevance — searching the literal id should
-    // surface that one entry above everything.
-    if (entry.id.toLowerCase() === exactQuery) {
-      score += 1000;
-      allReasons.unshift(`id match (${entry.id})`);
+  // Exact id lookup short-circuits relevance — searching the literal id should
+  // surface that one entry above everything, even if the n-gram pool missed it.
+  const exact = entries.find((e) => e.id.toLowerCase() === exactQuery && !opts.exclude?.(e));
+  if (exact) {
+    const reason = `id match (${exact.id})`;
+    const at = scored.findIndex((r) => r.entry === exact);
+    if (at >= 0) {
+      scored[at]!.score += 1000;
+      scored[at]!.reasons.unshift(reason);
+    } else {
+      scored.push({ entry: exact, score: 1000 + prior(exact), reasons: [reason] });
     }
-
-    if (score <= 0) continue;
-
-    // Tiebreakers — kept below a typical relevance gap (see header).
-    if (entry.verified) score += 10;
-    else if (entry.source_trust === "official") score += 4;
-    if (entry.stars && entry.stars > 0) {
-      score += Math.min(Math.log10(entry.stars + 1), 7) / 2;
-    }
-    // Installs are per-skill (stars are per-repo), so they get their own prior.
-    if (entry.installs && entry.installs > 0) {
-      score += Math.min(Math.log10(entry.installs + 1), 7) / 2;
-    }
-
-    scored.push({ entry, score, reasons: allReasons });
   }
 
   scored.sort((a, b) => b.score - a.score || a.entry.id.localeCompare(b.entry.id));
-  return scored.slice(0, limit);
+  const top = scored.slice(0, limit);
+  for (const r of top) r.reasons.push(...explainMatch(r.entry, query));
+  return top;
 }

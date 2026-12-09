@@ -1,0 +1,1502 @@
+[
+ {
+  "id": "mohitagw15856-pm-claude-skills-plugins-pm-engineering-skills-database-schema-design-skill-md",
+  "name": "database-schema-design",
+  "term": "엔터티 관계"
+ },
+ {
+  "id": "michelrojo86wpp-copilot-config-skills-data-analyst",
+  "name": "data-analyst",
+  "term": "통계 분석"
+ },
+ {
+  "id": "nagisanzenin-claude-code-production-grade-plugin-skills-devops-skill-md",
+  "name": "devops",
+  "term": "클라우드"
+ },
+ {
+  "id": "charlie947-social-media-skills-skills-content-matrix-skill-md",
+  "name": "content-matrix",
+  "term": "콘텐츠 캘린더"
+ },
+ {
+  "id": "nousresearch-hermes-agent-skills-software-development-test-driven-development-skill-md",
+  "name": "test-driven-development",
+  "term": "테스트 먼저"
+ },
+ {
+  "id": "paramchoudhary-resumeskills-linkedin-profile-optimizer",
+  "name": "linkedin-profile-optimizer",
+  "term": "프로필 최적화"
+ },
+ {
+  "id": "riekelt-principal-engineer-testing-changes",
+  "name": "testing-changes",
+  "term": "테스트"
+ },
+ {
+  "id": "lyndonkl-claude-skills-translation-reframing-audience-shift-skill-md",
+  "name": "translation-reframing-audience-shift",
+  "term": "톤 변환"
+ },
+ {
+  "id": "convex-agent-skills-convex-billing",
+  "name": "convex-billing",
+  "term": "구독 결제"
+ },
+ {
+  "id": "srombauts-sqlitecpp-claude-skills-sqlitecpp-testing-practices-skill-md",
+  "name": "sqlitecpp-testing-practices",
+  "term": "테스트 관행"
+ },
+ {
+  "id": "aws-samples-sample-strands-agent-with-agentcore-chatbot-app-agentcore-skills-browser-automation-skill-md",
+  "name": "browser-automation",
+  "term": "셀레니움"
+ },
+ {
+  "id": "opensensenova-sensenova-skills-skills-sn-da-excel-workflow-capability-excel-data-visualization-scatter-plot-visualization-skill-md",
+  "name": "excel-statistical-viz-large-file",
+  "term": "데이터 시각화"
+ },
+ {
+  "id": "docker-model-runner-cmd-cli-commands-skills-docker-model-runner-skill-md",
+  "name": "docker-model-runner",
+  "term": "모델 실행"
+ },
+ {
+  "id": "uw-ssec-rse-plugins-community-plugins-holoviz-visualization-skills-data-visualization-skill-md",
+  "name": "data-visualization",
+  "term": "동적 지도"
+ },
+ {
+  "id": "google-skills-firebase-basics",
+  "name": "firebase-basics",
+  "term": "파이어베이스"
+ },
+ {
+  "id": "rssnext-folo-agents-skills-mobile-release-skill-md",
+  "name": "mobile-release",
+  "term": "모바일 릴리즈"
+ },
+ {
+  "id": "byronxlg-skillfold-library-skills-file-management-skill-md",
+  "name": "file-management",
+  "term": "디렉터리"
+ },
+ {
+  "id": "gamedev-skills-awesome-gamedev-agent-skills-godot-physics",
+  "name": "godot-physics",
+  "term": "고도 물리엔진"
+ },
+ {
+  "id": "wshobson-agents-uv-package-manager",
+  "name": "uv-package-manager",
+  "term": "가상 환경"
+ },
+ {
+  "id": "pranavnagrecha-awesomesalesforceskills-skills-lwc-lifecycle-hooks-skill-md",
+  "name": "lifecycle-hooks",
+  "term": "렌더링 콜백"
+ },
+ {
+  "id": "googleworkspace-cli-persona-event-coordinator",
+  "name": "persona-event-coordinator",
+  "term": "초대장"
+ },
+ {
+  "id": "rshankras-claude-code-apple-skills-skills-growth-indie-business-skill-md",
+  "name": "indie-business",
+  "term": "애플 소규모 사업"
+ },
+ {
+  "id": "kyle-bartlett-soundshuman-root",
+  "name": "humanize",
+  "term": "텍스트 인간화"
+ },
+ {
+  "id": "nexu-io-open-design-skills-venice-image-generate-skill-md",
+  "name": "venice-image-generate",
+  "term": "이미지 생성"
+ },
+ {
+  "id": "mastra-ai-mastra-packages-editor-src-ee-workspace-skills-research-agent-skill-md",
+  "name": "research-agent",
+  "term": "에이전트"
+ },
+ {
+  "id": "neversight-learn-skills-dev-data-skills-md-adaptationio-skrillz-kubernetes-python-skill-md",
+  "name": "kubernetes-python",
+  "term": "파드 관리 파이썬"
+ },
+ {
+  "id": "nexu-io-open-design-skills-slack-gif-creator-skill-md",
+  "name": "slack-gif-creator",
+  "term": "슬랙 애니메이션"
+ },
+ {
+  "id": "gamedev-skills-awesome-gamedev-agent-skills-puzzle",
+  "name": "puzzle",
+  "term": "두뇌 게임"
+ },
+ {
+  "id": "google-labs-code-stitch-skills-taste-design",
+  "name": "taste-design",
+  "term": "구글 스티치"
+ },
+ {
+  "id": "googleworkspace-cli-gws-modelarmor-sanitize-response",
+  "name": "gws-modelarmor-sanitize-response",
+  "term": "모델 아머"
+ },
+ {
+  "id": "davila7-claude-code-templates-cli-tool-components-skills-web-data-data-feeds-skill-md",
+  "name": "data-feeds",
+  "term": "데이터 피드"
+ },
+ {
+  "id": "mukul975-anthropic-cybersecurity-skills-skills-deploying-cloudflare-access-for-zero-trust-skill-md",
+  "name": "deploying-cloudflare-access-for-zero-trust",
+  "term": "제로 트러스트"
+ },
+ {
+  "id": "donchitos-claude-code-game-studios-claude-skills-test-helpers-skill-md",
+  "name": "test-helpers",
+  "term": "테스트 유틸리티"
+ },
+ {
+  "id": "google-labs-code-stitch-skills-shadcn-ui",
+  "name": "shadcn-ui",
+  "term": "컴포넌트"
+ },
+ {
+  "id": "rightnow-ai-openfang-crates-openfang-skills-bundled-terraform-skill-md",
+  "name": "terraform",
+  "term": "인프라코드"
+ },
+ {
+  "id": "langchain-ai-deepagents-examples-nvidia-deep-agent-skills-data-visualization-skill-md",
+  "name": "data-visualization",
+  "term": "대시보드"
+ },
+ {
+  "id": "mbfinotti-partnerships-skills-joint-gtm-planning",
+  "name": "joint-gtm-planning",
+  "term": "공동 출시 계획"
+ },
+ {
+  "id": "affaan-m-ecc-skills-content-hash-cache-pattern-skill-md",
+  "name": "content-hash-cache-pattern",
+  "term": "자동 무효화 캐시"
+ },
+ {
+  "id": "googleworkspace-cli-recipe-save-email-to-doc",
+  "name": "recipe-save-email-to-doc",
+  "term": "구글 독스 저장"
+ },
+ {
+  "id": "moontzai-debate-coach-root",
+  "name": "debate-coach",
+  "term": "토론 코치"
+ },
+ {
+  "id": "iofficeai-aionui-claude-skills-testing-skill-md",
+  "name": "testing",
+  "term": "자동 테스트"
+ },
+ {
+  "id": "coleam00-archon-claude-skills-docker-extend-skill-md",
+  "name": "docker-extend",
+  "term": "도커에 툴 추가"
+ },
+ {
+  "id": "travisjneuman-claude-skills-monitoring-observability-skill-md",
+  "name": "monitoring-observability",
+  "term": "분산 추적"
+ },
+ {
+  "id": "addyosmani-agent-skills-skills-test-driven-development-skill-md",
+  "name": "test-driven-development",
+  "term": "테스트 기반 개발"
+ },
+ {
+  "id": "minicoohei-ai-agent-camp-claude-skills-monitoring-dashboard-skill-md",
+  "name": "monitoring-dashboard",
+  "term": "진행 상황 시각화"
+ },
+ {
+  "id": "rmyndharis-antigravity-skills-skills-backend-development-feature-development-skill-md",
+  "name": "backend-development-feature-development",
+  "term": "백엔드 개발"
+ },
+ {
+  "id": "dokhacgiakhoa-antigravity-ide-agent-skills-mobile-design-skill-md",
+  "name": "mobile-design",
+  "term": "모바일 퍼스트"
+ },
+ {
+  "id": "zenstory-ai-oh-story-claudecode-story-short-scan",
+  "name": "story-short-scan",
+  "term": "단편 소설 스캔"
+ },
+ {
+  "id": "cloudflare-skills-cloudflare",
+  "name": "cloudflare",
+  "term": "클라우드플레어 제품"
+ },
+ {
+  "id": "mukul975-anthropic-cybersecurity-skills-skills-testing-for-broken-access-control-skill-md",
+  "name": "testing-for-broken-access-control",
+  "term": "인증 우회"
+ },
+ {
+  "id": "logseq-logseq-agents-skills-logseq-review-workflow-eval-skill-md",
+  "name": "logseq-review-workflow-eval",
+  "term": "리뷰 품질 검증"
+ },
+ {
+  "id": "anthropics-knowledge-work-plugins-partner-built-zoom-plugin-skills-video-sdk-windows-skill-md",
+  "name": "video-sdk-windows",
+  "term": "실시간 통신"
+ },
+ {
+  "id": "anthropics-skills-brand-guidelines",
+  "name": "brand-guidelines",
+  "term": "브랜드 가이드라인"
+ },
+ {
+  "id": "greatpie-smart-contract-audit-skill-skills-smart-contract-audit-skill-md",
+  "name": "smart-contract-audit",
+  "term": "감사 보고서"
+ },
+ {
+  "id": "emilkowalski-skills-ask-sonner",
+  "name": "ask-sonner",
+  "term": "알림 메시지"
+ },
+ {
+  "id": "dart-lang-skills-dart-build-cli-app",
+  "name": "dart-build-cli-app",
+  "term": "명령줄 도구 개발"
+ },
+ {
+  "id": "github-awesome-copilot-skills-terraform-azurerm-set-diff-analyzer-skill-md",
+  "name": "terraform-azurerm-set-diff-analyzer",
+  "term": "세트 속성 순서"
+ },
+ {
+  "id": "aaron-he-zhu-seo-geo-claude-skills-optimize-content-refresher-skill-md",
+  "name": "content-refresher",
+  "term": "내용 새로 고침"
+ },
+ {
+  "id": "nukeop-nuclear-agents-skills-writing-docs-skill-md",
+  "name": "writing-docs",
+  "term": "마크다운 문서"
+ },
+ {
+  "id": "riekelt-principal-engineer-verifying-before-done",
+  "name": "verifying-before-done",
+  "term": "작업 검증"
+ },
+ {
+  "id": "mattpocock-skills-domain-modeling",
+  "name": "domain-modeling",
+  "term": "도메인 모델링"
+ },
+ {
+  "id": "elie222-inbox-zero-claude-skills-testing-skill-md",
+  "name": "testing",
+  "term": "비테스트"
+ },
+ {
+  "id": "deanpeters-product-manager-skills-skills-finance-based-pricing-advisor-skill-md",
+  "name": "finance-based-pricing-advisor",
+  "term": "회수 기간"
+ },
+ {
+  "id": "mindrally-skills-web-scraping-skill-md",
+  "name": "web-scraping",
+  "term": "웹사이트 긁기"
+ },
+ {
+  "id": "mukul975-anthropic-cybersecurity-skills-skills-testing-api-for-mass-assignment-vulnerability-skill-md",
+  "name": "testing-api-for-mass-assignment-vulnerability",
+  "term": "파라미터 바인딩"
+ },
+ {
+  "id": "mohitagw15856-pm-claude-skills-plugins-pm-engineering-skills-monitoring-setup-guide-skill-md",
+  "name": "monitoring-setup-guide",
+  "term": "로그 전략"
+ },
+ {
+  "id": "neilsonnn-image-blaster-claude-skills-image-blast-project-skill-md",
+  "name": "image-blast-project",
+  "term": "프로젝트 엔벨로프"
+ },
+ {
+  "id": "lobehub-lobehub-agents-skills-data-fetching-architecture-skill-md",
+  "name": "data-fetching-architecture",
+  "term": "데이터 가져오기"
+ },
+ {
+  "id": "mukul975-anthropic-cybersecurity-skills-skills-testing-jwt-token-security-skill-md",
+  "name": "testing-jwt-token-security",
+  "term": "알고리즘 혼동"
+ },
+ {
+  "id": "expo-skills-expo-module",
+  "name": "expo-module",
+  "term": "네이티브 뷰"
+ },
+ {
+  "id": "freedomintelligence-openclaw-medical-skills-skills-tooluniverse-binder-discovery-skill-md",
+  "name": "tooluniverse-binder-discovery",
+  "term": "히트 투 리드"
+ },
+ {
+  "id": "davila7-claude-code-templates-cli-tool-components-skills-ai-maestro-docs-search-skill-md",
+  "name": "docs-search",
+  "term": "문서 찾기"
+ },
+ {
+  "id": "backnotprop-pstack-maintain-verification-skill",
+  "name": "maintain-verification-skill",
+  "term": "기능 맵"
+ },
+ {
+  "id": "wshobson-agents-python-error-handling",
+  "name": "python-error-handling",
+  "term": "예외 처리"
+ },
+ {
+  "id": "juliusbrussee-caveman-caveman-review",
+  "name": "caveman-review",
+  "term": "코드 검토"
+ },
+ {
+  "id": "rightnow-ai-openfang-crates-openfang-skills-bundled-email-writer-skill-md",
+  "name": "email-writer",
+  "term": "비즈니스 메일"
+ },
+ {
+  "id": "huaweicloud-huaweicloud-skills-huawei-cloud-openviking-agent-integration",
+  "name": "huawei-cloud-openviking-agent-integration",
+  "term": "오픈바이킹"
+ },
+ {
+  "id": "bendrucker-claude-plugins-pull-request-skills-follow-up-skill-md",
+  "name": "pull-request-follow-up",
+  "term": "자동 트리아지"
+ },
+ {
+  "id": "fiscfed9-cli-codex-skills-skills-lightning-channel-factories",
+  "name": "lightning-channel-factories",
+  "term": "라이트닝 네트워크"
+ },
+ {
+  "id": "mbfinotti-advertising-skills-thought-leadership-ads",
+  "name": "thought-leadership-ads",
+  "term": "리더십 광고"
+ },
+ {
+  "id": "arvo-ai-aurora-server-chat-backend-agent-skills-integrations-jira-skill-md",
+  "name": "jira",
+  "term": "이슈 트래커"
+ },
+ {
+  "id": "backnotprop-pstack-principle-foundational-thinking",
+  "name": "principle-foundational-thinking",
+  "term": "자료구조"
+ },
+ {
+  "id": "prowler-cloud-prowler-skills-postgresql-indexing-skill-md",
+  "name": "postgresql-indexing",
+  "term": "파티션 인덱스"
+ },
+ {
+  "id": "nimoqup046-collab-agora-claude-skills-loki-mode",
+  "name": "loki-mode",
+  "term": "인간 개입 없이"
+ },
+ {
+  "id": "coreyhaines31-marketingskills-directory-submissions",
+  "name": "directory-submissions",
+  "term": "디렉토리 등록"
+ },
+ {
+  "id": "vercel-labs-emulate-skills-slack-skill-md",
+  "name": "slack",
+  "term": "슬랙 테스트"
+ },
+ {
+  "id": "arezous-pm-pilot-claude-skills-meeting-notes-skill-md",
+  "name": "meeting-notes",
+  "term": "인사이트"
+ },
+ {
+  "id": "yandy-r-ystack-ycc-skills-frontend-patterns",
+  "name": "frontend-patterns",
+  "term": "리액트 패턴"
+ },
+ {
+  "id": "davila7-claude-code-templates-cli-tool-components-skills-enterprise-communication-email-composer-skill-md",
+  "name": "email-composer",
+  "term": "고객 메일"
+ },
+ {
+  "id": "xenitv1-antigravity-workflows-skills-deployment-procedures-skill-md",
+  "name": "deployment-procedures",
+  "term": "릴리즈"
+ },
+ {
+  "id": "opensensenova-sensenova-skills-skills-sn-da-excel-workflow-capability-excel-result-export-single-sheet-export-skill-md",
+  "name": "excel-sheet-filter-export",
+  "term": "행 수 계산"
+ },
+ {
+  "id": "dontbesilent2025-dbskill-dbs-benchmark",
+  "name": "dbs-benchmark",
+  "term": "모범 사례"
+ },
+ {
+  "id": "openloaf-openloaf-apps-server-src-ai-builtin-skills-calendar-ops-en-skill-md",
+  "name": "calendar-ops-skill",
+  "term": "캘린더 보기"
+ },
+ {
+  "id": "nexu-io-open-design-plugins-official-examples-image-poster-skill-md",
+  "name": "image-poster",
+  "term": "단일 이미지"
+ },
+ {
+  "id": "dietrichgebert-ponytail-ponytail-gain",
+  "name": "ponytail-gain",
+  "term": "포니테일 게인"
+ },
+ {
+  "id": "prorise-cool-claude-code-multi-agent-claude-skills-business-analysis-business-model-canvas-skill-md",
+  "name": "business-model-canvas",
+  "term": "린 캔버스"
+ },
+ {
+  "id": "bage2014-study-study-ai-myapp-fimaly-trae-skills-backend-testing-skill-md",
+  "name": "backend-testing",
+  "term": "단위 테스트"
+ },
+ {
+  "id": "herdrdev-herdr-herdr",
+  "name": "herdr",
+  "term": "터미널 멀티플렉서"
+ },
+ {
+  "id": "nexu-io-open-design-skills-frontend-slides-skill-md",
+  "name": "frontend-slides",
+  "term": "키노트 슬라이드"
+ },
+ {
+  "id": "luokai0-ai-agent-skills-by-luo-kai-ai-agent-skills-22-clawhub-skills-file-management-skill-md",
+  "name": "file-management",
+  "term": "파일 찾기"
+ },
+ {
+  "id": "googleworkspace-cli-gws-workflow",
+  "name": "gws-workflow",
+  "term": "생산성 워크플로우"
+ },
+ {
+  "id": "mattpocock-skills-chief-of-staff",
+  "name": "chief-of-staff",
+  "term": "서브에이전트"
+ },
+ {
+  "id": "vuejs-ai-skills-vue-router-best-practices",
+  "name": "vue-router-best-practices",
+  "term": "라우트 파라미터"
+ },
+ {
+  "id": "mbfinotti-partnerships-skills-partner-tiering",
+  "name": "partner-tiering",
+  "term": "파트너 등급"
+ },
+ {
+  "id": "taracodlabs-aiden-workspace-templates-skills-docker-management-skill-md",
+  "name": "docker-management",
+  "term": "이미지 관리"
+ },
+ {
+  "id": "aiskillstore-marketplace-skills-arcadeai-debugging-skill-md",
+  "name": "debugging",
+  "term": "문제 해결"
+ },
+ {
+  "id": "github-awesome-copilot-create-readme",
+  "name": "create-readme",
+  "term": "문서 작성"
+ },
+ {
+  "id": "xobotyi-cc-foundry-plugins-grafana-skills-logsql-skill-md",
+  "name": "logsql",
+  "term": "로그쿼리"
+ },
+ {
+  "id": "google-agents-cli-google-agents-cli-workflow",
+  "name": "google-agents-cli-workflow",
+  "term": "에이전트 워크플로우"
+ },
+ {
+  "id": "catlog22-claude-code-workflow-codex-skills-csv-wave-pipeline-skill-md",
+  "name": "csv-wave-pipeline",
+  "term": "요구사항"
+ },
+ {
+  "id": "dotnet-runtime-github-skills-mobile-platforms-skill-md",
+  "name": "mobile-platforms",
+  "term": "시뮬레이터 오류"
+ },
+ {
+  "id": "omer-metin-skills-for-antigravity-skills-blockchain-defi-skill-md",
+  "name": "blockchain-defi",
+  "term": "이더리움"
+ },
+ {
+  "id": "redisearch-redisearch-skills-docs-guidelines-skill-md",
+  "name": "docs-guidelines",
+  "term": "주석 표준"
+ },
+ {
+  "id": "mukul975-anthropic-cybersecurity-skills-skills-implementing-email-sandboxing-with-proofpoint-skill-md",
+  "name": "implementing-email-sandboxing-with-proofpoint",
+  "term": "피싱 방지"
+ },
+ {
+  "id": "redisearch-redisearch-skills-code-review-skill-md",
+  "name": "code-review",
+  "term": "보안 검토"
+ },
+ {
+  "id": "megatroll222-omni-ugc-ad-factory-root",
+  "name": "omni-ugc-ad-factory",
+  "term": "토킹헤드 광고"
+ },
+ {
+  "id": "anthropics-knowledge-work-plugins-partner-built-zoom-plugin-skills-video-sdk-linux-skill-md",
+  "name": "video-sdk-linux",
+  "term": "도커 지원"
+ },
+ {
+  "id": "pierreb-devkit-node-claude-skills-pull-request-skill-md",
+  "name": "pull-request",
+  "term": "풀 리퀘스트"
+ },
+ {
+  "id": "mohitagw15856-pm-claude-skills-plugins-pm-figma-skills-figma-component-audit-skill-md",
+  "name": "figma-component-audit",
+  "term": "디자인 시스템 검토"
+ },
+ {
+  "id": "runpod-runpod-plugins-official-runpodctl",
+  "name": "runpodctl",
+  "term": "런팟씨티엘"
+ },
+ {
+  "id": "wgpsec-aboutsecurity-skills-cloud-aws-pentesting-skill-md",
+  "name": "aws-pentesting",
+  "term": "클라우드 해킹"
+ },
+ {
+  "id": "tb5z035i-arxiv-digest-root",
+  "name": "arxiv-digest",
+  "term": "논문 요약"
+ },
+ {
+  "id": "backnotprop-pstack-principle-minimize-reader-load",
+  "name": "principle-minimize-reader-load",
+  "term": "코드 가독성"
+ },
+ {
+  "id": "tubecreate-tubecli-tubecli-extensions-browser-skill-md",
+  "name": "browser-automation",
+  "term": "브라우저 열기"
+ },
+ {
+  "id": "diegosouzapw-awesome-omni-skills-skills-prompt-engineering-patterns-skill-md",
+  "name": "prompt-engineering-patterns",
+  "term": "프롬프트 패턴"
+ },
+ {
+  "id": "snailsploit-claude-red-skills-mobile-offensive-mobile-skill-md",
+  "name": "offensive-mobile",
+  "term": "오브젝션"
+ },
+ {
+  "id": "nexu-io-open-design-skills-figma-implement-design-skill-md",
+  "name": "figma-implement-design",
+  "term": "픽셀 퍼펙트"
+ },
+ {
+  "id": "codemo1991-nanobot-webui-nanobot-skills-calendar-skill-md",
+  "name": "calendar",
+  "term": "전체일 이벤트"
+ },
+ {
+  "id": "rusq-slackdump-cmd-slackdump-internal-mcp-assets-skills-slackdump-sqlite3-skill-md",
+  "name": "slackdump-sqlite3",
+  "term": "데이터베이스 조회"
+ },
+ {
+  "id": "coreyhaines31-marketingskills-skills-image-skill-md",
+  "name": "image",
+  "term": "그래픽 디자인"
+ },
+ {
+  "id": "anthropics-knowledge-work-plugins-partner-built-slack-skills-slack-search-skill-md",
+  "name": "slack-search",
+  "term": "메시지 찾기"
+ },
+ {
+  "id": "huaweicloud-huaweicloud-skills-huawei-cloud-storage-query",
+  "name": "huawei-cloud-storage-query",
+  "term": "화웨이 스토리지"
+ },
+ {
+  "id": "akaszubski-autonomous-dev-plugins-autonomous-dev-skills-api-integration-patterns-skill-md",
+  "name": "api-integration-patterns",
+  "term": "재시도"
+ },
+ {
+  "id": "medusajs-medusa-claude-skills-writing-tsdocs-skill-md",
+  "name": "writing-tsdocs",
+  "term": "코드 주석 자동화"
+ },
+ {
+  "id": "cloudai-x-threejs-skills-threejs-animation",
+  "name": "threejs-animation",
+  "term": "웹지엘 애니메이션"
+ },
+ {
+  "id": "dawidwraga-davstack-skills-logs-server-skill-md",
+  "name": "logs-server",
+  "term": "런 아이디"
+ },
+ {
+  "id": "jcasnellie69-homelab-config-recycle-skills-create-readme",
+  "name": "create-readme",
+  "term": "프로젝트 문서"
+ },
+ {
+  "id": "lobehub-lobehub-agents-skills-testing-skill-md",
+  "name": "testing",
+  "term": "테스트"
+ },
+ {
+  "id": "rmyndharis-antigravity-skills-skills-documentation-generation-doc-generate-skill-md",
+  "name": "documentation-generation-doc-generate",
+  "term": "기술 문서"
+ },
+ {
+  "id": "microsoft-azure-skills-discover-azure-skills",
+  "name": "discover-azure-skills",
+  "term": "애저 스킬"
+ },
+ {
+  "id": "expo-skills-expo-app-clip",
+  "name": "expo-app-clip",
+  "term": "앱 클립"
+ },
+ {
+  "id": "martinholovsky-claude-skills-generator-skills-browser-automation-skill-md",
+  "name": "browser-automation",
+  "term": "웹드라이버"
+ },
+ {
+  "id": "quarkusio-quarkus-agents-skills-writing-tests-skill-md",
+  "name": "writing-tests",
+  "term": "확장 테스트"
+ },
+ {
+  "id": "aiskillstore-marketplace-skills-babakbar-mobile-debugging-skill-md",
+  "name": "mobile-debugging",
+  "term": "앱 오류 조사"
+ },
+ {
+  "id": "riekelt-technical-writer-technical-writing",
+  "name": "technical-writing",
+  "term": "기술 문서 작성"
+ },
+ {
+  "id": "cnoe-io-ai-platform-engineering-ui-src-skills-documentation-search-skill-md",
+  "name": "documentation-search",
+  "term": "문제 해결 가이드"
+ },
+ {
+  "id": "vinilana-dotcontext-context-skills-security-audit-skill-md",
+  "name": "security-audit",
+  "term": "취약점 스캔"
+ },
+ {
+  "id": "holmesgpt-holmesgpt-tests-llm-fixtures-test-ask-holmes-94-skill-transparency-database-troubleshooting-skill-md",
+  "name": "database-troubleshooting",
+  "term": "연결 오류"
+ },
+ {
+  "id": "mukul975-anthropic-cybersecurity-skills-skills-testing-for-open-redirect-vulnerabilities-skill-md",
+  "name": "testing-for-open-redirect-vulnerabilities",
+  "term": "리다이렉트 테스트"
+ },
+ {
+  "id": "nethereum-nethereum-plugins-nethereum-skills-skills-blockchain-indexing-skill-md",
+  "name": "blockchain-indexing",
+  "term": "토큰 전송 인덱싱"
+ },
+ {
+  "id": "jetbrains-intellij-community-agents-skills-debugging-skill-md",
+  "name": "debugging",
+  "term": "인텔리제이 디버깅"
+ },
+ {
+  "id": "diegosouzapw-awesome-omni-skill-skills-backend-api-integration-test-scaffolder-skill-md",
+  "name": "api-integration-test-scaffolder",
+  "term": "통합 테스트 자동화"
+ },
+ {
+  "id": "caffeinelabs-skills-connector-slack",
+  "name": "connector-slack",
+  "term": "슬랙 채널"
+ },
+ {
+  "id": "jakubkrehel-skills-break",
+  "name": "break",
+  "term": "스트레스 테스트"
+ },
+ {
+  "id": "101-skills-superpowers-landing-page-design",
+  "name": "landing-page-design",
+  "term": "랜딩페이지"
+ },
+ {
+  "id": "yaklang-hack-skills-skills-business-logic-vulnerabilities-skill-md",
+  "name": "business-logic-vulnerabilities",
+  "term": "쿠폰 남용"
+ },
+ {
+  "id": "marmelab-atomic-crm-claude-skills-backend-dev-skill-md",
+  "name": "backend-dev",
+  "term": "트리거"
+ },
+ {
+  "id": "riekelt-principal-engineer-keeping-one-source-of-truth",
+  "name": "keeping-one-source-of-truth",
+  "term": "중복 제거"
+ },
+ {
+  "id": "samber-cc-skills-golang-golang-naming",
+  "name": "golang-naming",
+  "term": "고랭 변수명"
+ },
+ {
+  "id": "minicoohei-ai-agent-camp-claude-skills-csv-analyzer-skill-md",
+  "name": "csv-analyzer",
+  "term": "결측값"
+ },
+ {
+  "id": "benchflow-ai-skillsbench-tasks-adaptive-cruise-control-environment-skills-csv-processing-skill-md",
+  "name": "csv-processing",
+  "term": "시계열 분석"
+ },
+ {
+  "id": "mukul975-anthropic-cybersecurity-skills-skills-deploying-edr-agent-with-crowdstrike-skill-md",
+  "name": "deploying-edr-agent-with-crowdstrike",
+  "term": "에드알 배포"
+ },
+ {
+  "id": "heygen-com-hyperframes-changelog-video",
+  "name": "changelog-video",
+  "term": "체인지로그 영상"
+ },
+ {
+  "id": "mukul975-anthropic-cybersecurity-skills-skills-testing-api-authentication-weaknesses-skill-md",
+  "name": "testing-api-authentication-weaknesses",
+  "term": "토큰 검증"
+ },
+ {
+  "id": "borghei-claude-skills-project-management-strategy-frameworks-business-model-canvas-skill-md",
+  "name": "business-model-canvas",
+  "term": "비용 구조"
+ },
+ {
+  "id": "github-awesome-copilot-skills-create-github-issues-for-unmet-specification-requirements-skill-md",
+  "name": "create-github-issues-for-unmet-specification-requirements",
+  "term": "자동 이슈"
+ },
+ {
+  "id": "aiskillstore-marketplace-skills-sickn33-kubernetes-deployment-skill-md",
+  "name": "kubernetes-deployment",
+  "term": "프로덕션배포"
+ },
+ {
+  "id": "googleworkspace-cli-recipe-batch-invite-to-event",
+  "name": "recipe-batch-invite-to-event",
+  "term": "참석자 추가"
+ },
+ {
+  "id": "yaklang-hack-skills-skills-email-header-injection-skill-md",
+  "name": "email-header-injection",
+  "term": "피싱 확대"
+ },
+ {
+  "id": "qwenlm-qwen-code-qwen-skills-docs-update-from-diff-skill-md",
+  "name": "docs-update-from-diff",
+  "term": "문서 동기화"
+ },
+ {
+  "id": "coreyhaines31-marketingskills-link-building",
+  "name": "link-building",
+  "term": "링크 빌딩"
+ },
+ {
+  "id": "aiskillstore-marketplace-skills-sickn33-terraform-skill-skill-md",
+  "name": "terraform-skill",
+  "term": "테라폼"
+ },
+ {
+  "id": "sccn-eegprep-agents-skills-pull-request-skill-md",
+  "name": "pull-request",
+  "term": "풀 리퀘스트"
+ },
+ {
+  "id": "software-mansion-argent-argent-ios-device-interact",
+  "name": "argent-ios-device-interact",
+  "term": "아이폰 조작"
+ },
+ {
+  "id": "diegosouzapw-awesome-omni-skill-skills-development-api-integration-majiayu000-skill-md",
+  "name": "api-integration",
+  "term": "앱 라우터"
+ },
+ {
+  "id": "anthropics-knowledge-work-plugins-partner-built-slack-skills-slack-messaging-skill-md",
+  "name": "slack-messaging",
+  "term": "메시지 서식"
+ },
+ {
+  "id": "lllllllama-rigorpilot-skills-env-and-assets-bootstrap",
+  "name": "env-and-assets-bootstrap",
+  "term": "재현 환경 구성"
+ },
+ {
+  "id": "antfu-skills-antfu",
+  "name": "antfu",
+  "term": "안토니 푸"
+ },
+ {
+  "id": "apeironics-prompt-refine-skill-root",
+  "name": "prompt-refine",
+  "term": "프롬프트 개선"
+ },
+ {
+  "id": "autonnel-autonnel-skills-post-purchase-upsell-flow",
+  "name": "post-purchase-upsell-flow",
+  "term": "다운셀"
+ },
+ {
+  "id": "sd0xdev-sd0x-dev-flow-skills-jira-skill-md",
+  "name": "jira",
+  "term": "티켓 생성"
+ },
+ {
+  "id": "incidentfox-incidentfox-sre-agent-claude-skills-infrastructure-kubernetes-skill-md",
+  "name": "kubernetes-debug",
+  "term": "리소스 문제"
+ },
+ {
+  "id": "aiskillstore-marketplace-skills-doyajin174-git-workflow-skill-md",
+  "name": "git-workflow",
+  "term": "깃 릴리즈"
+ },
+ {
+  "id": "nadolskimm-max-sf-skills-skills-sf-file-management-skill-md",
+  "name": "sf-file-management",
+  "term": "첨부 파일"
+ },
+ {
+  "id": "addyosmani-agent-skills-interview-me",
+  "name": "interview-me",
+  "term": "요구사항 확인"
+ },
+ {
+  "id": "coder-aibridge-mux-skills-pull-requests-skill-md",
+  "name": "pull-requests",
+  "term": "체크 실패"
+ },
+ {
+  "id": "rssnext-folo-agents-skills-mobile-self-test-skill-md",
+  "name": "mobile-self-test",
+  "term": "스크린샷 검증"
+ },
+ {
+  "id": "coreyhaines31-marketingskills-churn-prevention",
+  "name": "churn-prevention",
+  "term": "고객 이탈"
+ },
+ {
+  "id": "cruxexperts-localsetup-ls-workflows-ls-wf-server-triage-patch-planning",
+  "name": "ls-wf-server-triage-patch-planning",
+  "term": "읽기 전용 점검"
+ },
+ {
+  "id": "addyosmani-web-quality-skills-web-quality-audit",
+  "name": "web-quality-audit",
+  "term": "웹 품질 감사"
+ },
+ {
+  "id": "enesmeyzin98-meridian-agents-skills-decision-support",
+  "name": "decision-support",
+  "term": "의사결정 보조"
+ },
+ {
+  "id": "googleworkspace-cli-gws-calendar-agenda",
+  "name": "gws-calendar-agenda",
+  "term": "일정 보기"
+ },
+ {
+  "id": "angriff36-task-orchestrator-claude-plugins-task-orchestrator-skills-status-progr",
+  "name": "status-progression",
+  "term": "상태 진행"
+ },
+ {
+  "id": "thornbots-thornbots-workspace-claude-skills-isaac-ros-docker",
+  "name": "isaac-ros-docker",
+  "term": "도커 컨테이너"
+ },
+ {
+  "id": "k-dense-ai-scientific-agent-skills-skills-research-lookup-skill-md",
+  "name": "research-lookup",
+  "term": "과학 정보"
+ },
+ {
+  "id": "rmyndharis-antigravity-skills-skills-backend-security-coder-skill-md",
+  "name": "backend-security-coder",
+  "term": "보안 코딩"
+ },
+ {
+  "id": "akerrules-googlegeminihackathon-skills-file-management-skill-md",
+  "name": "file-management",
+  "term": "폴더 정리"
+ },
+ {
+  "id": "vectorize-io-hindsight-claude-skills-code-review-skill-md",
+  "name": "code-review",
+  "term": "죽은 코드"
+ },
+ {
+  "id": "foryourhealth111-pixel-vibe-skills-bundled-skills-video-studio-skill-md",
+  "name": "video-studio",
+  "term": "틱톡 영상"
+ },
+ {
+  "id": "echovic-boss-skill-skill-skills-devops-monitoring-alerting-skill-md",
+  "name": "devops-monitoring-alerting",
+  "term": "모니터링"
+ },
+ {
+  "id": "freedomintelligence-openclaw-medical-skills-skills-tooluniverse-gwas-drug-discovery-skill-md",
+  "name": "tooluniverse-gwas-drug-discovery",
+  "term": "유전자 매핑"
+ },
+ {
+  "id": "itseffi-agentic-os-system-integrations-google-calendar-skills-schedule-check-skill-md",
+  "name": "calendar-schedule-check",
+  "term": "구글 캘린더"
+ },
+ {
+  "id": "hpi-studyu-studyu-agents-skills-pull-request-skill-md",
+  "name": "pull-request",
+  "term": "브랜치 이름 검증"
+ },
+ {
+  "id": "kurtosis-tech-kurtosis-skills-docker-local-build-skill-md",
+  "name": "docker-local-build",
+  "term": "도커 빌드"
+ },
+ {
+  "id": "lingxling-awesome-skills-cn-composiohq-awesome-claude-skills-composio-skills-excel-automation-skill-md",
+  "name": "excel-automation",
+  "term": "워크북 생성"
+ },
+ {
+  "id": "prime-skills-runcomfy-agent-skills-ai-image-generation",
+  "name": "ai-image-generation",
+  "term": "그림 그리기"
+ },
+ {
+  "id": "freedomintelligence-openclaw-medical-skills-skills-tooluniverse-protein-structure-retrieval-skill-md",
+  "name": "tooluniverse-protein-structure-retrieval",
+  "term": "단백질 데이터베이스"
+ },
+ {
+  "id": "bkywksj-knowledge-base-codex-skills-git-workflow-skill-md",
+  "name": "git-workflow",
+  "term": "워크플로우"
+ },
+ {
+  "id": "exboys-skilllite-skills-data-analysis-skill-md",
+  "name": "data-analysis",
+  "term": "넘파이"
+ },
+ {
+  "id": "rmyndharis-antigravity-skills-skills-business-analyst-skill-md",
+  "name": "business-analyst",
+  "term": "예측 모델링"
+ },
+ {
+  "id": "ruilisi-lsbot-bundled-skills-finance-skill-md",
+  "name": "finance",
+  "term": "월간보고서"
+ },
+ {
+  "id": "insforge-insforge-skills-insforge-cli",
+  "name": "insforge-cli",
+  "term": "백엔드 서비스"
+ },
+ {
+  "id": "runpod-runpod-plugins-official-runpod-mcp",
+  "name": "runpod-mcp",
+  "term": "모델 배포"
+ },
+ {
+  "id": "useosint-skills-is-this-photo-real",
+  "name": "is-this-photo-real",
+  "term": "이미지 진짜 가짜"
+ },
+ {
+  "id": "wshobson-agents-error-handling-patterns",
+  "name": "error-handling-patterns",
+  "term": "에러 처리"
+ },
+ {
+  "id": "mattpocock-skills-setup-ts-deep-modules",
+  "name": "setup-ts-deep-modules",
+  "term": "의존성 그래프"
+ },
+ {
+  "id": "dontbesilent2025-dbskill-dbs-script-flow",
+  "name": "dbs-script-flow",
+  "term": "스크립트 흐름"
+ },
+ {
+  "id": "benchflow-ai-skillsbench-tasks-civ6-adjacency-optimizer-environment-skills-sqlite-map-parser-skill-md",
+  "name": "sqlite-map-parser",
+  "term": "테이블"
+ },
+ {
+  "id": "digoal-blog-skills-finance-explosive-article-skill-md",
+  "name": "finance-explosive-article",
+  "term": "재무 기사"
+ },
+ {
+  "id": "bizrainfo-bizra-data-lake-bizra-omega-docs-skills-file-management-skill-md",
+  "name": "smart-file-management",
+  "term": "폴더정돈"
+ },
+ {
+  "id": "callmetechnophile-skills-skills-community-advanced-evaluation",
+  "name": "advanced-evaluation",
+  "term": "평가 루브릭"
+ },
+ {
+  "id": "pramoddutta-qaskills-seed-skills-vibe-check-skill-md",
+  "name": "vibe-check-browser-automation",
+  "term": "웹 자동화"
+ },
+ {
+  "id": "thedecipherist-claude-code-mastery-skills-security-audit-skill-md",
+  "name": "security-audit",
+  "term": "취약점 검사"
+ },
+ {
+  "id": "wshobson-agents-api-design-principles",
+  "name": "api-design-principles",
+  "term": "그래프큐엘"
+ },
+ {
+  "id": "coreyhaines31-marketingskills-onboarding",
+  "name": "onboarding",
+  "term": "온보딩"
+ },
+ {
+  "id": "composiohq-awesome-codex-skills-deploy-pipeline-skill-md",
+  "name": "deploy-pipeline",
+  "term": "베르셀 배포"
+ },
+ {
+  "id": "omer-metin-skills-for-antigravity-skills-browser-automation-skill-md",
+  "name": "browser-automation",
+  "term": "엔드투엔드 테스트"
+ },
+ {
+  "id": "pavel-kravchenko-bioinformatics-skills-bio-applied-machine-learning-for-biology-skill-md",
+  "name": "bio-applied-machine-learning-for-biology",
+  "term": "로지스틱 회귀"
+ },
+ {
+  "id": "nexu-io-open-design-skills-imagegen-skill-md",
+  "name": "imagegen",
+  "term": "시각 자료"
+ },
+ {
+  "id": "prime-skills-runcomfy-agent-skills-kling-3-0",
+  "name": "kling-3-0",
+  "term": "비디오 생성"
+ },
+ {
+  "id": "parcadei-continuous-claude-v3-claude-skills-llm-tuning-patterns-skill-md",
+  "name": "llm-tuning-patterns",
+  "term": "모델 파인튜닝"
+ },
+ {
+  "id": "maximhq-bifrost-claude-skills-docs-writer-skill-md",
+  "name": "docs-writer",
+  "term": "문서 업데이트"
+ },
+ {
+  "id": "googleworkspace-cli-recipe-create-shared-drive",
+  "name": "recipe-create-shared-drive",
+  "term": "공유 드라이브"
+ },
+ {
+  "id": "wshobson-agents-architecture-patterns",
+  "name": "architecture-patterns",
+  "term": "클린 아키텍처"
+ },
+ {
+  "id": "rightnow-ai-openfang-crates-openfang-skills-bundled-docker-skill-md",
+  "name": "docker",
+  "term": "이미지"
+ },
+ {
+  "id": "gtmagents-gtm-agents-plugins-marketing-automation-skills-lifecycle-mapping-skill-md",
+  "name": "lifecycle-mapping",
+  "term": "자동화 단계"
+ },
+ {
+  "id": "maciejdziuba-local-ai-model-matcher-root",
+  "name": "local-ai-model-matcher",
+  "term": "하드웨어 확인"
+ },
+ {
+  "id": "warpdotdev-common-skills-resolve-merge-conflicts",
+  "name": "resolve-merge-conflicts",
+  "term": "병합 충돌"
+ },
+ {
+  "id": "101-skills-superpowers-product-photography",
+  "name": "product-photography",
+  "term": "제품 사진"
+ },
+ {
+  "id": "gamedev-skills-awesome-gamedev-agent-skills-roblox-studio-workflow",
+  "name": "roblox-studio-workflow",
+  "term": "로블록스"
+ },
+ {
+  "id": "galaxy-dawn-claude-scholar-skills-writing-anti-ai-skill-md",
+  "name": "writing-anti-ai",
+  "term": "로봇 글 수정"
+ },
+ {
+  "id": "logseq-logseq-agents-skills-logseq-repl-skill-md",
+  "name": "logseq-repl",
+  "term": "일렉트론 메인"
+ },
+ {
+  "id": "kunchenguid-lavish-axi-lavish",
+  "name": "lavish",
+  "term": "시각화"
+ },
+ {
+  "id": "sanieldoe-companions-skills-calendar-skill-md",
+  "name": "calendar",
+  "term": "캘린더"
+ },
+ {
+  "id": "mattpocock-skills-wait-what",
+  "name": "wait-what",
+  "term": "다시 설명"
+ },
+ {
+  "id": "freedomintelligence-openclaw-medical-skills-skills-tooluniverse-gwas-finemapping-skill-md",
+  "name": "tooluniverse-gwas-finemapping",
+  "term": "신뢰 구간 집합"
+ },
+ {
+  "id": "alirezarezvani-claude-skills-engineering-terraform-patterns-skills-terraform-patterns-skill-md",
+  "name": "terraform-patterns",
+  "term": "테라폼 모듈"
+ },
+ {
+  "id": "fdu-ins-insurance-skills-skills-life-insurance-quote-skill-md",
+  "name": "life-insurance-quote",
+  "term": "보험 계산기"
+ },
+ {
+  "id": "majiayu000-claude-skill-registry-skills-data-finance-charts-skill-md",
+  "name": "finance-charts",
+  "term": "주식 데이터"
+ },
+ {
+  "id": "sundial-org-awesome-openclaw-skills-skills-email-skill-md",
+  "name": "email",
+  "term": "이메일"
+ },
+ {
+  "id": "reactjs-react-dev-claude-skills-docs-components-skill-md",
+  "name": "docs-components",
+  "term": "컴포넌트 예시"
+ },
+ {
+  "id": "googleworkspace-cli-recipe-collect-form-responses",
+  "name": "recipe-collect-form-responses",
+  "term": "설문 응답 수집"
+ },
+ {
+  "id": "riekelt-principal-engineer-principal-engineering",
+  "name": "principal-engineering",
+  "term": "시스템 설계"
+ },
+ {
+  "id": "epicenterhq-epicenter-agents-skills-documentation-skill-md",
+  "name": "documentation",
+  "term": "코드 주석"
+ },
+ {
+  "id": "clerk-skills-clerk-vue-patterns",
+  "name": "clerk-vue-patterns",
+  "term": "피니아 인증"
+ },
+ {
+  "id": "jakubkrehel-skills-better-interface",
+  "name": "better-interface",
+  "term": "화면 검토"
+ },
+ {
+  "id": "agentpmt-agent-skills-skills-file-management-skill-md",
+  "name": "file-management",
+  "term": "파일 이동"
+ },
+ {
+  "id": "engrahmadhsn-jarvis-zcode-skills-accessibility-fix",
+  "name": "accessibility-fix",
+  "term": "접근성 오류 해결"
+ },
+ {
+  "id": "cosmicstack-labs-mercury-agent-skills-categories-development-git-workflow-skill-md",
+  "name": "git-workflow",
+  "term": "브랜치"
+ },
+ {
+  "id": "linkxzhou-build-your-own-x-skills-skills-blockchain-cryptocurrency-hackernoon-launch-production-ready-skill-md",
+  "name": "blockchain-cryptocurrency-hackernoon-launch-production-ready",
+  "term": "코인 만들기"
+ },
+ {
+  "id": "samber-cc-skills-golang-golang-project-layout",
+  "name": "golang-project-layout",
+  "term": "고랭 프로젝트 구조"
+ },
+ {
+  "id": "samuelpatro-claude-skills-create-pr",
+  "name": "create-pr",
+  "term": "풀 리퀘스트"
+ },
+ {
+  "id": "rmyndharis-antigravity-skills-skills-terraform-specialist-skill-md",
+  "name": "terraform-specialist",
+  "term": "인프라 코드"
+ },
+ {
+  "id": "mr-q526-teamcc-platform-skill-graph-skills-flat-api-integration-testing-skill-md",
+  "name": "api-integration-testing",
+  "term": "외부 의존성 테스트"
+ },
+ {
+  "id": "beita6969-scienceclaw-skills-scienceclaw-summarization-skill-md",
+  "name": "scienceclaw-summarization",
+  "term": "실험 결과 요약"
+ },
+ {
+  "id": "tech-leads-club-agent-skills-packages-skills-catalog-skills-design-figma-skill-md",
+  "name": "figma",
+  "term": "노드 아이디"
+ },
+ {
+  "id": "coreyhaines31-marketingskills-copywriting",
+  "name": "copywriting",
+  "term": "카피 작성"
+ },
+ {
+  "id": "dokhacgiakhoa-antigravity-ide-agent-skills-prompt-engineering-skill-md",
+  "name": "prompt-engineering",
+  "term": "프롬프트 전략"
+ },
+ {
+  "id": "mrgoonie-claudekit-skills-claude-skills-databases-skill-md",
+  "name": "databases",
+  "term": "백업 복원"
+ },
+ {
+  "id": "personamanagmentlayer-pcl-stdlib-domains-blockchain-expert-skill-md",
+  "name": "blockchain-expert",
+  "term": "블록체인"
+ },
+ {
+  "id": "tedivm-robs-awesome-python-template-cookiecutter-package-slug-agents-skills-docker-compose-skill-md",
+  "name": "docker-compose",
+  "term": "데이터베이스 초기화"
+ },
+ {
+  "id": "prime-skills-runcomfy-agent-skills-seedance-v2",
+  "name": "seedance-v2",
+  "term": "비디오 생성"
+ },
+ {
+  "id": "caffeinelabs-skills-extension-user-approval",
+  "name": "extension-user-approval",
+  "term": "회원 승인"
+ },
+ {
+  "id": "cloudthinker-ai-cloudskills-skills-connections-managing-filestack",
+  "name": "managing-filestack",
+  "term": "파일 스택"
+ },
+ {
+  "id": "thebushidocollective-han-plugins-tools-kubernetes-skills-kubernetes-resources-skill-md",
+  "name": "kubernetes-resources",
+  "term": "서비스"
+ },
+ {
+  "id": "ntygod-zhiwei-src-main-resources-skills-browser-automation-skill-md",
+  "name": "browser-automation",
+  "term": "웹 자동화"
+ },
+ {
+  "id": "dojogenesis-gateway-plugins-skill-forge-skills-file-management-skill-md",
+  "name": "file-management",
+  "term": "네이밍 규칙"
+ },
+ {
+  "id": "mattpocock-skills-skills-in-progress-writing-beats-skill-md",
+  "name": "writing-beats",
+  "term": "선택형 글쓰기"
+ },
+ {
+  "id": "googleworkspace-cli-recipe-bulk-download-folder",
+  "name": "recipe-bulk-download-folder",
+  "term": "드라이브 폴더"
+ },
+ {
+  "id": "dietrichgebert-ponytail-ponytail-debt",
+  "name": "ponytail-debt",
+  "term": "코드 부채"
+ },
+ {
+  "id": "wanshuiyin-auto-claude-code-research-in-sleep-skills-research-wiki-skill-md",
+  "name": "research-wiki",
+  "term": "논문 저장소"
+ },
+ {
+  "id": "figma-mcp-server-guide-skills-figma-code-connect-skill-md",
+  "name": "figma-code-connect",
+  "term": "피그마 코드 연결"
+ },
+ {
+  "id": "mukul975-anthropic-cybersecurity-skills-skills-testing-mobile-api-authentication-skill-md",
+  "name": "testing-mobile-api-authentication",
+  "term": "토큰 보안 평가"
+ },
+ {
+  "id": "jeffallan-claude-skills-golang-pro",
+  "name": "golang-pro",
+  "term": "고루틴"
+ },
+ {
+  "id": "aaron-he-zhu-seo-geo-claude-skills-research-content-gap-analysis-skill-md",
+  "name": "content-gap-analysis",
+  "term": "주제 격차"
+ },
+ {
+  "id": "javimosch-supercli-plugins-logstalgia-skills-quickstart-skill-md",
+  "name": "logstalgia",
+  "term": "웹로그뷰어"
+ },
+ {
+  "id": "the-open-agent-openagent-skills-notion-skill-md",
+  "name": "notion",
+  "term": "데이터베이스 관리"
+ },
+ {
+  "id": "charlieviettq-awesome-agent-skill-claude-skills-va-machine-learning-engineer-skill-md",
+  "name": "machine-learning-engineer",
+  "term": "모델 서빙"
+ },
+ {
+  "id": "higgsfield-ai-skills-higgsfield-faceless-video",
+  "name": "higgsfield-faceless-video",
+  "term": "페이스리스 영상"
+ },
+ {
+  "id": "yuan1z0825-nature-skills-nature-data",
+  "name": "nature-data",
+  "term": "데이터 인용"
+ },
+ {
+  "id": "addyosmani-agent-skills-ci-cd-and-automation",
+  "name": "ci-cd-and-automation",
+  "term": "배포 자동화"
+ },
+ {
+  "id": "backnotprop-pstack-principle-model-the-domain",
+  "name": "principle-model-the-domain",
+  "term": "상태 머신"
+ },
+ {
+  "id": "remotion-dev-skills-remotion-create",
+  "name": "remotion-create",
+  "term": "영상 제작"
+ },
+ {
+  "id": "freedomintelligence-openclaw-medical-skills-skills-tooluniverse-adverse-event-detection-skill-md",
+  "name": "tooluniverse-adverse-event-detection",
+  "term": "약물 안전성 신호"
+ },
+ {
+  "id": "wshobson-agents-nodejs-backend-patterns",
+  "name": "nodejs-backend-patterns",
+  "term": "익스프레스 서버"
+ },
+ {
+  "id": "nousresearch-hermes-agent-skills-autonomous-ai-agents-codex-skill-md",
+  "name": "codex",
+  "term": "자동 코드"
+ },
+ {
+  "id": "comeonoliver-skillshub-skills-jeremylongshore-claude-code-plugins-plus-skills-monitoring-whale-activity-skill-md",
+  "name": "monitoring-whale-activity",
+  "term": "지갑 움직임"
+ },
+ {
+  "id": "wgpsec-aboutsecurity-skills-tool-sqlmap-advanced-skill-md",
+  "name": "sqlmap-advanced",
+  "term": "기법 제어"
+ },
+ {
+  "id": "garochee33-dsh-agents-skills-cto-build-framework-validator",
+  "name": "cto-build-framework-validator",
+  "term": "증거 패킷"
+ },
+ {
+  "id": "terminalskills-skills-skills-calendar-integration-skill-md",
+  "name": "calendar-integration",
+  "term": "빈 슬롯"
+ }
+]

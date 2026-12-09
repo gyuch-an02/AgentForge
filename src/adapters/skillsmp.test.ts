@@ -218,7 +218,7 @@ test("fetch: includes CI-side intent seeds as deterministic search terms", async
     const entries = await fetchSkillsmp();
     const entry = entries.find((candidate) => candidate.id === "remote-debugger");
     assert.ok(entry);
-    assert.deepEqual(entry!.search_terms, ["browser automation"]);
+    assert.equal(entry!.search_terms, undefined, "the seed query is not a search term of the skill");
   } finally {
     globalThis.fetch = originalFetch;
     Date.now = realNow;

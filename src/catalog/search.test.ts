@@ -90,3 +90,44 @@ test("verified is a tiebreaker, not a trump: one shared word loses to a real mat
   for (let i = 0; i < 40; i++) entries.push(entry({ id: `w${i}`, name: `Write thing ${i}`, description: "write stuff" }));
   assert.equal(search(entries, "write a changelog")[0]?.entry.id, "changelog");
 });
+
+test("Korean request with particles and endings matches without any rule table", () => {
+  const entries = [
+    entry({ id: "pdf-to-xlsx", name: "pdf-to-xlsx", description: "Extract tables from PDF files", search_terms: ["엑셀", "변환"] }),
+    entry({ id: "filler", name: "filler", description: "unrelated" }),
+  ];
+  assert.equal(search(entries, "PDF를 엑셀로 변환해줘")[0]?.entry.id, "pdf-to-xlsx");
+  assert.equal(search(entries, "엑셀이랑 같이 처리해주실 수 있을까요")[0]?.entry.id, "pdf-to-xlsx");
+});
+
+test("exclude removes an entry before the limit is applied", () => {
+  const entries = [
+    entry({ id: "a", name: "review", description: "code review", verified: true }),
+    entry({ id: "b", name: "review two", description: "code review helper" }),
+  ];
+  const ids = search(entries, "code review", 1, { exclude: (e) => e.id === "a" }).map((r) => r.entry.id);
+  assert.deepEqual(ids, ["b"]);
+});
+
+test("exact id is found even when the relevance pool would miss it", () => {
+  const entries = [entry({ id: "zzz-1", name: "Q", description: "" })];
+  for (let i = 0; i < 100; i++) entries.push(entry({ id: `n${i}`, name: `zzz-1 helper ${i}`, description: "zzz-1 zzz-1" }));
+  assert.equal(search(entries, "zzz-1", 3)[0]?.entry.id, "zzz-1");
+});
+
+test("search does not rebuild its index per call", () => {
+  const entries = [entry({ id: "a", name: "alpha", description: "alpha beta gamma" })];
+  search(entries, "alpha");
+  // Mutating the entry after the first call is invisible: the index is the cached one.
+  entries[0]!.description = "completely different delta";
+  assert.equal(search(entries, "delta").length, 0);
+});
+
+test("a verified prior never beats a real relevance gap", () => {
+  const entries = [
+    entry({ id: "v", name: "Verified", description: "mentions pdf once", verified: true }),
+    entry({ id: "r", name: "pdf", description: "pdf pdf tooling for pdf files", tags: ["pdf"] }),
+  ];
+  for (let i = 0; i < 30; i++) entries.push(entry({ id: `f${i}`, name: `filler ${i}`, description: "x" }));
+  assert.equal(search(entries, "pdf")[0]?.entry.id, "r");
+});
