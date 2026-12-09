@@ -106,9 +106,9 @@ export function estimateWhenCost(todo, { inPerM = 0.1, outPerM = 0.5, outTokensP
 
 export function buildWhenPrompt(entry) {
   return (
-    `A user is looking for a Claude skill. Given one skill, write ONE short sentence that says WHEN a ` +
-    `person would reach for it, phrased the way a user would describe the situation ` +
-    `(e.g. "when I need to turn a PDF table into a spreadsheet"). Do not repeat the skill name, ` +
+    `A user is looking for a Claude skill. Given one skill, write ONE short phrase that says what PURPOSE a ` +
+    `person would reach for it for. In English start with "to" or "for" ` +
+    `(e.g. "to turn a PDF table into a spreadsheet", "for a stress-tested plan"); do not start with "when". Do not repeat the skill name, ` +
     `do not describe how it works.\n` +
     `Give the sentence in English ("en") and in natural Korean ("ko"), each at most ${MAX_LINE} characters.\n` +
     `Return ONLY a JSON object: {"en": "...", "ko": "..."}. No prose.\n\n` +

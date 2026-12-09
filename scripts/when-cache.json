@@ -1,1 +1,602 @@
-{}
+{
+ "0cc060ffc2e908705fb5b57361b41167ce53d38bbbe9eeaf10e024db57b70d87": {
+  "en": "to find and install a skill for a task when you're not sure one exists",
+  "ko": "어떤 작업에 쓸 스킬이 있는지 궁금해서 찾아보고 설치하고 싶을 때",
+  "model": "claude-sonnet-5-5 (written directly in chat)",
+  "at": "2026-12-09"
+ },
+ "5eb6c08563389337c9d321dacfd5264c5cf3b99f9425674577665491aefb9dcb": {
+  "en": "for an AI agent to open websites, click buttons, fill forms or take screenshots",
+  "ko": "AI가 웹사이트를 열어 버튼을 누르고 양식을 채우고 스크린샷을 찍어야 할 때",
+  "model": "claude-sonnet-5-5 (written directly in chat)",
+  "at": "2026-12-09"
+ },
+ "d6d341a9c14d46f5155219fe57f95182aefaa67186a5874e51fa9264e0e14307": {
+  "en": "to design mobile app screens and turn them into React Native or HTML",
+  "ko": "모바일 앱 화면을 디자인하고 React Native나 HTML로 구현하고 싶을 때",
+  "model": "claude-sonnet-5-5 (written directly in chat)",
+  "at": "2026-12-09"
+ },
+ "be552f8bca21fc8a344bf92326492e66335b1f4f375a2216514312a5b980422e": {
+  "en": "to scaffold, preview and render a HyperFrames video project from the command line",
+  "ko": "HyperFrames 영상 프로젝트를 명령줄에서 만들고 미리 보고 렌더링해야 할 때",
+  "model": "claude-sonnet-5-5 (written directly in chat)",
+  "at": "2026-12-09"
+ },
+ "d6e13abcbcf002be5cbc6919242bcae7ea3fc205acf884f4540de49d2f64f8d6": {
+  "en": "to make or edit an animated video from HTML, like an explainer or launch film",
+  "ko": "HTML로 설명 영상이나 제품 소개 영상 같은 애니메이션 영상을 만들거나 고치고 싶을 때",
+  "model": "claude-sonnet-5-5 (written directly in chat)",
+  "at": "2026-12-09"
+ },
+ "d526148cc4833c4d270f34a6cad382090e607337184a5510dee4003c6d524fbb": {
+  "en": "for adding music, sound effects, images, logos, voiceover or transcripts to a video",
+  "ko": "영상에 음악, 효과음, 이미지, 로고, 내레이션, 자막 텍스트가 필요할 때",
+  "model": "claude-sonnet-5-5 (written directly in chat)",
+  "at": "2026-12-09"
+ },
+ "85a81b536fcf098584c73ee3ad977a388ef7fcb95ba2bb499c80659a0c13a530": {
+  "en": "to automate posting and engagement on Reddit",
+  "ko": "레딧에 글을 올리고 반응을 관리하는 일을 자동화하고 싶을 때",
+  "model": "claude-sonnet-5-5 (written directly in chat)",
+  "at": "2026-12-09"
+ },
+ "52d681c9e012af83d6e881a98575184cb954f4cf1273aa5be95b20d23a9e542e": {
+  "en": "for being interviewed hard so my plan or design gets sharper",
+  "ko": "내 계획이나 설계를 더 날카롭게 다듬도록 집요하게 질문받고 싶을 때",
+  "model": "claude-sonnet-5-5 (written directly in chat)",
+  "at": "2026-12-09"
+ },
+ "b649172717cd0eca2c57c969889611d3f7ddc5e522f1144b37b50c339647859a": {
+  "en": "for ready-made video blocks like transitions, titles, captions and charts to drop in",
+  "ko": "전환 효과, 제목, 자막, 차트 같은 완성된 영상 조각을 가져다 쓰고 싶을 때",
+  "model": "claude-sonnet-5-5 (written directly in chat)",
+  "at": "2026-12-09"
+ },
+ "c436fb9c9fc050eb834ddfe85229f3b728faa128d73803738ceba80ec4e1e407": {
+  "en": "for a plan stress-tested by questions, with ADRs and a glossary written along the way",
+  "ko": "질문으로 계획을 검증하면서 설계 기록과 용어집도 함께 만들고 싶을 때",
+  "model": "claude-sonnet-5-5 (written directly in chat)",
+  "at": "2026-12-09"
+ },
+ "a29754a13b593db0ff00538d5ad0b3048951e9b221ba82990e334dc9fe233015": {
+  "en": "to find where my codebase's structure could be improved, as a visual report",
+  "ko": "코드베이스 구조에서 개선할 곳을 찾아 시각적인 보고서로 보고 싶을 때",
+  "model": "claude-sonnet-5-5 (written directly in chat)",
+  "at": "2026-12-09"
+ },
+ "353d09fd9cd72c18708491ecbecf4ca7f2bfca78333043b39d89e0d1ac506d71": {
+  "en": "to build a feature or fix a bug test-first with red-green-refactor",
+  "ko": "테스트를 먼저 쓰는 방식으로 기능을 만들거나 버그를 고치고 싶을 때",
+  "model": "claude-sonnet-5-5 (written directly in chat)",
+  "at": "2026-12-09"
+ },
+ "4906b5958de49e07760a5019e4879bb662789780a267b86eef173d884da02de2": {
+  "en": "for having my thinking stress-tested by relentless questions about a decision",
+  "ko": "어떤 결정에 대해 끈질기게 질문받으며 내 생각의 허점을 확인하고 싶을 때",
+  "model": "claude-sonnet-5-5 (written directly in chat)",
+  "at": "2026-12-09"
+ },
+ "4189b3390447e14b959db97493f194a4dc35574187b956d69b40d432efb8e439": {
+  "en": "to configure a repo's issue tracker and labels for engineering skills",
+  "ko": "저장소에 엔지니어링 스킬을 쓰려고 이슈 트래커와 라벨 체계를 설정해야 할 때",
+  "model": "claude-sonnet-5-5 (written directly in chat)",
+  "at": "2026-12-09"
+ },
+ "c072b1243cb262d6e66eee194c91a9053966f5d3426640de43ce67bd3d528b17": {
+  "en": "to hand a long conversation over to another agent as a short summary document",
+  "ko": "긴 대화를 다른 에이전트가 이어받을 수 있게 짧은 인수인계 문서로 정리해야 할 때",
+  "model": "claude-sonnet-5-5 (written directly in chat)",
+  "at": "2026-12-09"
+ },
+ "4534bb752a858da0febc8fc9885ad16126889e1e26b83745afd363fe064e015f": {
+  "en": "to give a UI I'm building or reshaping a distinctive look with good typography",
+  "ko": "새 화면을 만들거나 기존 화면을 바꾸면서 개성 있는 디자인과 타이포그래피를 잡고 싶을 때",
+  "model": "claude-sonnet-5-5 (written directly in chat)",
+  "at": "2026-12-09"
+ },
+ "0f4e56119be3b7f0afd0012037545be3105e58e78d7430415286228e816a6eba": {
+  "en": "for a throwaway prototype to check whether a design or logic idea feels right",
+  "ko": "설계나 로직 아이디어가 맞는지 확인하려고 버릴 시제품을 빠르게 만들고 싶을 때",
+  "model": "claude-sonnet-5-5 (written directly in chat)",
+  "at": "2026-12-09"
+ },
+ "18310192885fca10d9b1f06a22138d595fd0e7f914ef7efdee4764cae579b216": {
+  "en": "to sort through issues and outside pull requests and turn them into clear work briefs",
+  "ko": "들어온 이슈와 외부 풀 리퀘스트를 분류하고 바로 착수할 수 있는 작업 설명으로 정리해야 할 때",
+  "model": "claude-sonnet-5-5 (written directly in chat)",
+  "at": "2026-12-09"
+ },
+ "047aad1c2c9841a84520131532105ebe1b040f8f3685c9ae224a9b1ab282ece4": {
+  "en": "to generate AI videos with models like Veo, Kling or Runway from the command line",
+  "ko": "Veo, Kling, Runway 같은 모델로 AI 영상을 명령줄에서 만들고 싶을 때",
+  "model": "claude-sonnet-5-5 (written directly in chat)",
+  "at": "2026-12-09"
+ },
+ "3af0d2add4c99a2736e5693d36affda68fea33863cbd2811c698ca64bb75ce96": {
+  "en": "to generate AI images with models like FLUX, Gemini or GPT-Image from the command line",
+  "ko": "FLUX, Gemini, GPT-Image 같은 모델로 AI 이미지를 명령줄에서 만들고 싶을 때",
+  "model": "claude-sonnet-5-5 (written directly in chat)",
+  "at": "2026-12-09"
+ },
+ "a8c497db48fb645de83c2f471b73e47633ae55b2d89729efdefa97ac8899b89d": {
+  "en": "to post, like, retweet and message on Twitter/X automatically",
+  "ko": "트위터(X)에 글을 올리고 좋아요, 리트윗, 쪽지를 자동으로 처리하고 싶을 때",
+  "model": "claude-sonnet-5-5 (written directly in chat)",
+  "at": "2026-12-09"
+ },
+ "68de1a9c123397c2316228197899cbafeb5e46d1c24a5776c923b16fb83b0547": {
+  "en": "for a talking-head or AI avatar video that speaks a script",
+  "ko": "대본을 말해 주는 AI 아바타나 말하는 사람 영상을 만들고 싶을 때",
+  "model": "claude-sonnet-5-5 (written directly in chat)",
+  "at": "2026-12-09"
+ },
+ "7217c8ff4489bcdc424204ffdf42653c349575159915d3d7bca0159575f70080": {
+  "en": "to clarify a project's terminology and write a glossary and design decision records",
+  "ko": "프로젝트 용어를 정리하거나 용어집과 설계 결정 기록을 쓰고 싶을 때",
+  "model": "claude-sonnet-5-5 (written directly in chat)",
+  "at": "2026-12-09"
+ },
+ "5094ed4bfa560ed81410ce279e7fb4672503ba723a15975b7c140e7154b22b94": {
+  "en": "to design a module's interface and decide where to draw its boundaries",
+  "ko": "모듈의 인터페이스를 설계하고 경계를 어디에 둘지 정하고 싶을 때",
+  "model": "claude-sonnet-5-5 (written directly in chat)",
+  "at": "2026-12-09"
+ },
+ "4450878e7c840035db34cb6ce4fe2e6ddaf1ce0496b1e75dc458cc16529ac237": {
+  "en": "to learn a new skill or concept with guided teaching",
+  "ko": "새로운 기술이나 개념을 안내를 받으며 배우고 싶을 때",
+  "model": "claude-sonnet-5-5 (written directly in chat)",
+  "at": "2026-12-09"
+ },
+ "18eb7d0ea611fb7d423a0cf50735ded745790f81c93515f9712a157ee6ae6861": {
+  "en": "for a method to find the cause when something is broken, throwing errors or suddenly slow",
+  "ko": "무언가 고장 나거나 오류가 나거나 갑자기 느려져서 원인을 체계적으로 찾아야 할 때",
+  "model": "claude-sonnet-5-5 (written directly in chat)",
+  "at": "2026-12-09"
+ },
+ "c4bae8735c017c4e0fcd9583ed6190dc1bcf913de10d080fddfec4d6d9e98de1": {
+  "en": "to find the right Remotion skill for making videos in code",
+  "ko": "코드로 영상을 만드는 Remotion에서 어떤 기능을 써야 할지 찾아야 할 때",
+  "model": "claude-sonnet-5-5 (written directly in chat)",
+  "at": "2026-12-09"
+ },
+ "6affd5d06eab203d8286d02ff634cbc249000edbd071bd3a3dd177f4175d9149": {
+  "en": "to review my recent changes against the repo's coding standards and for correctness",
+  "ko": "최근 변경분을 저장소의 코딩 규칙과 정확성 기준으로 검토받고 싶을 때",
+  "model": "claude-sonnet-5-5 (written directly in chat)",
+  "at": "2026-12-09"
+ },
+ "62e72f5d785e4b275ce89c16654a3ada8f71048d5e6c3f0a2a9e23c6a28cbe4e": {
+  "en": "to check my UI code for accessibility and web design guideline compliance",
+  "ko": "화면 코드가 접근성과 웹 디자인 가이드라인을 지키는지 점검하고 싶을 때",
+  "model": "claude-sonnet-5-5 (written directly in chat)",
+  "at": "2026-12-09"
+ },
+ "6e621ba3c153b4e92a9aae22e18f6779b256180b63c0c125ecf50b061863e584": {
+  "en": "to get a ready spec or set of tickets implemented",
+  "ko": "명세서나 작업 티켓이 준비돼 있어서 그대로 구현시키고 싶을 때",
+  "model": "claude-sonnet-5-5 (written directly in chat)",
+  "at": "2026-12-09"
+ },
+ "09419d6a5e056a969afef4a03ef6e8d978d3b3add346063843824dd2d66a35cb": {
+  "en": "to get a pointer to the skill or workflow that fits my situation",
+  "ko": "내 상황에 어떤 스킬이나 작업 흐름이 맞는지 몰라서 안내를 받고 싶을 때",
+  "model": "claude-sonnet-5-5 (written directly in chat)",
+  "at": "2026-12-09"
+ },
+ "c9b65341e71ee319e07d5395bce67f76bb6cbf8964519e1204050408c7fd1802": {
+  "en": "to turn an already-discussed feature into a spec on the issue tracker",
+  "ko": "이미 논의한 기능을 대화 내용 그대로 명세서로 만들어 이슈 트래커에 올리고 싶을 때",
+  "model": "claude-sonnet-5-5 (written directly in chat)",
+  "at": "2026-12-09"
+ },
+ "5869813769030ca5deabe3500fd9b574daeee530d2022b95a3e5de47c7568344": {
+  "en": "to map a project too big for one session as decision tickets resolved step by step",
+  "ko": "한 번의 세션으로 끝낼 수 없는 큰 일을 결정 티켓 지도로 만들어 하나씩 풀고 싶을 때",
+  "model": "claude-sonnet-5-5 (written directly in chat)",
+  "at": "2026-12-09"
+ },
+ "0d4e8c4e64b285f0898ed9de7faaee714363ce65f41011ba537f409f8adf13d2": {
+  "en": "to split a plan or spec into small tickets that show what blocks what",
+  "ko": "계획이나 명세서를 서로 선행 관계가 표시된 작은 티켓들로 쪼개고 싶을 때",
+  "model": "claude-sonnet-5-5 (written directly in chat)",
+  "at": "2026-12-09"
+ },
+ "ca6691797f64e15fc3af3ec59c3197b6f4263a74822fc8149ff591dbb5e7e963": {
+  "en": "for a question researched from reliable primary sources and saved as a Markdown note",
+  "ko": "믿을 만한 1차 자료로 어떤 질문을 조사해서 마크다운 문서로 남기고 싶을 때",
+  "model": "claude-sonnet-5-5 (written directly in chat)",
+  "at": "2026-12-09"
+ },
+ "93e260b4c11de6181efbe3a928c7de5807b5769261d1bfa64a59f52ae4ec0b76": {
+  "en": "to create music with AI",
+  "ko": "AI로 음악을 만들고 싶을 때",
+  "model": "claude-sonnet-5-5 (written directly in chat)",
+  "at": "2026-12-09"
+ },
+ "713bf36727fce9798ba7ca1b9bf2806135fd31a7695b0905690d1dae4a63c571": {
+  "en": "to edit a video, like trimming, joining clips or adding effects",
+  "ko": "영상을 자르고 이어 붙이고 효과를 넣는 식으로 편집하고 싶을 때",
+  "model": "claude-sonnet-5-5 (written directly in chat)",
+  "at": "2026-12-09"
+ },
+ "50dee678b342e0d13f4666799be88b1ef66152be2c7c7db0c2ba7417a9503c08": {
+  "en": "to create images from a text description with AI",
+  "ko": "글로 설명한 내용을 AI로 이미지로 만들고 싶을 때",
+  "model": "claude-sonnet-5-5 (written directly in chat)",
+  "at": "2026-12-09"
+ },
+ "e224037f8d1a6504eccfccd97f3cadb458beca7113bb5ee8dc0c1ac834a6eff2": {
+  "en": "to create a video from a text prompt with AI",
+  "ko": "글로 쓴 설명으로 AI 영상을 만들고 싶을 때",
+  "model": "claude-sonnet-5-5 (written directly in chat)",
+  "at": "2026-12-09"
+ },
+ "65dfa3277ec92b25a061a24025e269513403065be31f8ac08079c81c4a5cd74d": {
+  "en": "to turn a still image into a moving video",
+  "ko": "정지된 이미지를 움직이는 영상으로 바꾸고 싶을 때",
+  "model": "claude-sonnet-5-5 (written directly in chat)",
+  "at": "2026-12-09"
+ },
+ "bc3ff27e78804099cf680d5f3eee2da1d8af8d78b4b5bdb8c81169db5fd212e2": {
+  "en": "for a frontend that looks tasteful and polished instead of generic",
+  "ko": "평범한 틀에서 벗어나 감각 있고 완성도 높은 프론트엔드 화면을 만들고 싶을 때",
+  "model": "claude-sonnet-5-5 (written directly in chat)",
+  "at": "2026-12-09"
+ },
+ "74123979a0948169b39873b09422670303f2ac326d1095c3397c8cbffad9f4e4": {
+  "en": "to build, deploy or evaluate AI agents and models on Microsoft Foundry",
+  "ko": "Microsoft Foundry에서 AI 에이전트와 모델을 만들고 배포하고 평가해야 할 때",
+  "model": "claude-sonnet-5-5 (written directly in chat)",
+  "at": "2026-12-09"
+ },
+ "048e41aa8580ae8a1a76428d72c8ed5fee0cf49ffd21f75def9a852b9781d89c": {
+  "en": "to diagnose a failing Azure production service with logs and monitoring",
+  "ko": "Azure에서 운영 중인 서비스에 문제가 생겨 로그와 모니터링으로 원인을 진단해야 할 때",
+  "model": "claude-sonnet-5-5 (written directly in chat)",
+  "at": "2026-12-09"
+ },
+ "047747d772990fbbbc4389377e7ac6d95fb1931bc0f9bdd933bbec42d77c4b36": {
+  "en": "to get an Azure project ready to deploy with config, infrastructure code and Dockerfiles",
+  "ko": "Azure 프로젝트를 배포할 수 있게 설정 파일, 인프라 코드, 도커 파일을 준비해야 할 때",
+  "model": "claude-sonnet-5-5 (written directly in chat)",
+  "at": "2026-12-09"
+ },
+ "e87542a8b6a55d506ffce79fc1f5574f065867f6d4a4d4418e50dbbe2ca870a1": {
+  "en": "to build or fix apps that use Azure AI services like Search, Speech or Document Intelligence",
+  "ko": "Azure의 검색, 음성, 문서 인식 같은 AI 서비스를 쓰는 앱을 만들거나 문제를 고쳐야 할 때",
+  "model": "claude-sonnet-5-5 (written directly in chat)",
+  "at": "2026-12-09"
+ },
+ "e5d3a53f1c9a7944e69dad578b4f83d7d0c6dd1836872d48305fb965a928b25a": {
+  "en": "to deploy a prepared Azure app",
+  "ko": "준비가 끝난 Azure 앱을 실제로 배포하고 싶을 때",
+  "model": "claude-sonnet-5-5 (written directly in chat)",
+  "at": "2026-12-09"
+ },
+ "4b6e2edabbdd4d564f0e1a7be1208c482a6ae6c33405b5343d2c9559dd01f3f8": {
+  "en": "to check an Azure setup for mistakes before deploying it",
+  "ko": "Azure에 배포하기 전에 설정이 잘못된 곳이 없는지 미리 점검하고 싶을 때",
+  "model": "claude-sonnet-5-5 (written directly in chat)",
+  "at": "2026-12-09"
+ },
+ "50ff20864b2145eed35f22a39988b14ac930da40bd9522350238f4075bea693f": {
+  "en": "to work with Azure Blob, File, Queue or Table storage or pick an access tier",
+  "ko": "Azure의 블롭, 파일, 큐, 테이블 저장소를 다루거나 접근 계층을 골라야 할 때",
+  "model": "claude-sonnet-5-5 (written directly in chat)",
+  "at": "2026-12-09"
+ },
+ "02adb240b8d2c4ef3b3e1085307b3f9579f9bb94cc9b10210cae5de0d733a762": {
+  "en": "for an Azure security and compliance audit including expiring Key Vault secrets",
+  "ko": "Azure 보안과 규정 준수 점검을 하고 만료되는 키 보관소 항목도 확인해야 할 때",
+  "model": "claude-sonnet-5-5 (written directly in chat)",
+  "at": "2026-12-09"
+ },
+ "7fce4221110fc559ac97f85698210cd53d45fd229e873ead2513cf52a1f107a8": {
+  "en": "to add Azure Application Insights monitoring to a web app",
+  "ko": "웹 앱에 Azure Application Insights 모니터링을 붙이고 싶을 때",
+  "model": "claude-sonnet-5-5 (written directly in chat)",
+  "at": "2026-12-09"
+ },
+ "278325308b279d3b2664e5b92184d189983121ec897ee9ed0eee3ff35aaed1f9": {
+  "en": "to list or look up my Azure resources across subscriptions",
+  "ko": "여러 구독에 걸친 내 Azure 리소스를 목록으로 보거나 찾아보고 싶을 때",
+  "model": "claude-sonnet-5-5 (written directly in chat)",
+  "at": "2026-12-09"
+ },
+ "9c6cee95a3b33b94f9938badd1a4d8b2da6a60b933579e7e8c120ceaec980471": {
+  "en": "to register an app in Microsoft Entra ID and set up OAuth sign-in",
+  "ko": "Microsoft Entra ID에 앱을 등록하고 OAuth 로그인을 설정해야 할 때",
+  "model": "claude-sonnet-5-5 (written directly in chat)",
+  "at": "2026-12-09"
+ },
+ "3af593d07a88c2446ff9b00e9f1ff051a1c0a8f37a523481542c996d0cd11958": {
+  "en": "for an architecture diagram of how my Azure resources connect",
+  "ko": "내 Azure 리소스들이 어떻게 연결돼 있는지 구조 다이어그램으로 보고 싶을 때",
+  "model": "claude-sonnet-5-5 (written directly in chat)",
+  "at": "2026-12-09"
+ },
+ "8e513d83e8bea9179ded9b1aaae4925b11ae002cf38e8030336a1c4417718a2f": {
+  "en": "to query logs or telemetry in Azure Data Explorer with KQL",
+  "ko": "Azure Data Explorer에서 KQL로 로그나 측정 데이터를 조회하고 분석해야 할 때",
+  "model": "claude-sonnet-5-5 (written directly in chat)",
+  "at": "2026-12-09"
+ },
+ "270bc2d2611477de5bf4bbee75119455102888720360e6df59249ac239863c35": {
+  "en": "to set up Azure API Management as a gateway for AI models with caching and token limits",
+  "ko": "AI 모델 앞에 캐시와 토큰 제한을 두는 관문으로 Azure API Management를 설정하고 싶을 때",
+  "model": "claude-sonnet-5-5 (written directly in chat)",
+  "at": "2026-12-09"
+ },
+ "9bbd011c3f0b4c794ee0342fe491f0427bc5ff1ac05c5ef7e3187a1151a2b8b2": {
+  "en": "to troubleshoot Event Hubs or Service Bus connection, auth or processing errors",
+  "ko": "Event Hubs나 Service Bus에서 연결, 인증, 메시지 처리 오류가 날 때",
+  "model": "claude-sonnet-5-5 (written directly in chat)",
+  "at": "2026-12-09"
+ },
+ "0bdae04e909a831f048aa3d60e11db1a8f3c7ca19a1d5a5cf8199e6d459fe88f": {
+  "en": "to create an Azure virtual machine or choose the right size and compare prices",
+  "ko": "Azure 가상 머신을 만들거나 알맞은 크기를 고르고 가격을 비교해야 할 때",
+  "model": "claude-sonnet-5-5 (written directly in chat)",
+  "at": "2026-12-09"
+ },
+ "4e84d4d3e96da0e49296f3f9206f70cb5efb083a633d12df80890a3da9444256": {
+  "en": "to move workloads from AWS, Heroku or other clouds over to Azure",
+  "ko": "AWS나 헤로쿠 같은 다른 클라우드의 서비스를 Azure로 옮기고 싶을 때",
+  "model": "claude-sonnet-5-5 (written directly in chat)",
+  "at": "2026-12-09"
+ },
+ "7767e99a4e0868dade7d29a73d88dae1283dc8e3879076b2eec6c2e22fb1d258": {
+  "en": "to bring an existing Remotion or other animation project into HyperFrames",
+  "ko": "기존 Remotion 같은 애니메이션 프로젝트를 HyperFrames로 가져오고 싶을 때",
+  "model": "claude-sonnet-5-5 (written directly in chat)",
+  "at": "2026-12-09"
+ },
+ "2cb9e07499d6d781de70cf7c09b0f4a551956e81d169dfa13a190a17571e726b": {
+  "en": "to check Azure quotas and service limits before planning a deployment",
+  "ko": "배포를 계획하기 전에 Azure 할당량과 서비스 한도를 확인해야 할 때",
+  "model": "claude-sonnet-5-5 (written directly in chat)",
+  "at": "2026-12-09"
+ },
+ "896e70ab2365d4f0ac109d8a5d7f29b58e33e06022de28b00222c5c4dd1cfcd9": {
+  "en": "to upgrade an Azure plan or tier, or modernize old Azure SDK usage in code",
+  "ko": "Azure 요금제나 등급을 올리거나 코드에서 오래된 Azure SDK 사용을 최신으로 바꾸고 싶을 때",
+  "model": "claude-sonnet-5-5 (written directly in chat)",
+  "at": "2026-12-09"
+ },
+ "abc22089adcf417a4bf8f5c08d39340e012f57f49474c1a69c098aeb4fe4d5d4": {
+  "en": "for a script that walks a person through manual steps like setting up credentials or CI secrets",
+  "ko": "자격 증명이나 CI 비밀값 설정처럼 사람이 직접 해야 하는 단계를 안내하는 스크립트가 필요할 때",
+  "model": "claude-sonnet-5-5 (written directly in chat)",
+  "at": "2026-12-09"
+ },
+ "f7d9c3f598361a908b8a30e12ae20a6d152885400ad17de1fb4f7dfb0f9b2580": {
+  "en": "to plan and build enterprise Azure infrastructure covering networking, identity and security",
+  "ko": "네트워크, 인증, 보안을 갖춘 기업용 Azure 인프라를 계획하고 구축해야 할 때",
+  "model": "claude-sonnet-5-5 (written directly in chat)",
+  "at": "2026-12-09"
+ },
+ "cd527484c49b5a68293255cb6a0a81f4421794d76ef6f613fc791b5c6dd8e080": {
+  "en": "to create and configure a production Azure Kubernetes Service cluster",
+  "ko": "운영용 Azure Kubernetes Service 클러스터를 만들고 설정해야 할 때",
+  "model": "claude-sonnet-5-5 (written directly in chat)",
+  "at": "2026-12-09"
+ },
+ "89e23d799d847c28e9637ffbd8bac56e1c4c8cf82f39a98881a96f135f086302": {
+  "en": "for shorter replies that cut filler but stay technically accurate",
+  "ko": "군더더기를 줄이되 기술적으로는 정확한 짧은 답변을 받고 싶을 때",
+  "model": "claude-sonnet-5-5 (written directly in chat)",
+  "at": "2026-12-09"
+ },
+ "18f4638cd441cb021beef2bd4ca18b981d82c5e11ce8c11d1ff03e60ac0f1db8": {
+  "en": "to hand a decision I can't fully answer to someone else as a questionnaire",
+  "ko": "내가 다 답할 수 없는 결정을 다른 사람이 채울 수 있는 질문지로 만들어 넘기고 싶을 때",
+  "model": "claude-sonnet-5-5 (written directly in chat)",
+  "at": "2026-12-09"
+ },
+ "68a9fa6c6b54006dd1ae31f7db223ef4c2f814e1d50d4203a5cfb904e447f7a3": {
+  "en": "to write or edit skills, AGENTS.md or CLAUDE.md files for agents to read",
+  "ko": "에이전트가 읽을 스킬 문서나 AGENTS.md, CLAUDE.md를 쓰거나 고치고 있을 때",
+  "model": "claude-sonnet-5-5 (written directly in chat)",
+  "at": "2026-12-09"
+ },
+ "d8348f060d7b264fbca1adfe68095c0507f0547ef20a148fbd1090d7fdd33349": {
+  "en": "to build a slideshow to present live with speaker notes and reveals",
+  "ko": "발표자 노트와 단계별 공개 기능이 있는 슬라이드를 만들어 바로 발표하고 싶을 때",
+  "model": "claude-sonnet-5-5 (written directly in chat)",
+  "at": "2026-12-09"
+ },
+ "497bbdb48dd62d1300def73703d4b2320a4d43cb9f65c594891068c87824a18a": {
+  "en": "to write agent code with Google's Agent Development Kit",
+  "ko": "구글 Agent Development Kit으로 에이전트 코드를 짜고 있을 때",
+  "model": "claude-sonnet-5-5 (written directly in chat)",
+  "at": "2026-12-09"
+ },
+ "2cf496990aff3d95db3058d0ad780aabec2381db6cb6621e756f27ac1a8a197d": {
+  "en": "to deploy a Google ADK agent to the cloud",
+  "ko": "구글 ADK로 만든 에이전트를 클라우드에 배포하고 싶을 때",
+  "model": "claude-sonnet-5-5 (written directly in chat)",
+  "at": "2026-12-09"
+ },
+ "a1c2a0e1241a10a3ab7b77c918a38e53f7fad340475b949241010b9bae8d8f71": {
+  "en": "to publish my Google ADK agent so others can use it",
+  "ko": "구글 ADK로 만든 에이전트를 다른 사람이 쓸 수 있게 공개하고 싶을 때",
+  "model": "claude-sonnet-5-5 (written directly in chat)",
+  "at": "2026-12-09"
+ },
+ "e9c518e0f744156d17fc4049e9de5a1a9d9a882763b0bb1b752fc273f76d6e31": {
+  "en": "for the overall workflow of building an agent with the Google agents CLI",
+  "ko": "구글 agents CLI로 에이전트를 만드는 전체 작업 순서를 알고 싶을 때",
+  "model": "claude-sonnet-5-5 (written directly in chat)",
+  "at": "2026-12-09"
+ },
+ "f0a4352c28d253b9de717f0a7e3127eddae1a0f2b08a85fa1a678c5480597d9b": {
+  "en": "to evaluate how well my Google ADK agent performs",
+  "ko": "구글 ADK 에이전트가 얼마나 잘 동작하는지 평가하고 싶을 때",
+  "model": "claude-sonnet-5-5 (written directly in chat)",
+  "at": "2026-12-09"
+ },
+ "9259b34dd05076830bcedce993fc6d63f8095880aaf64baa46a1d82a4b4801dd": {
+  "en": "to start a new Google ADK agent project from a template",
+  "ko": "구글 ADK 에이전트 프로젝트를 템플릿으로 새로 시작하고 싶을 때",
+  "model": "claude-sonnet-5-5 (written directly in chat)",
+  "at": "2026-12-09"
+ },
+ "b992e15d651982e554c71b6e4a8c42b92c15bb4f2b8a59a5235b64279241413a": {
+  "en": "to monitor and trace what my Google ADK agent is doing in production",
+  "ko": "구글 ADK 에이전트가 운영 중에 하는 일을 추적하고 모니터링하고 싶을 때",
+  "model": "claude-sonnet-5-5 (written directly in chat)",
+  "at": "2026-12-09"
+ },
+ "0bd88dee74545e178bd09ee4a943deeece9a29a8b04c6585ea4a3dc1a3207256": {
+  "en": "to stop Claude Code from running dangerous git commands like force push or hard reset",
+  "ko": "Claude Code가 강제 푸시나 하드 리셋 같은 위험한 깃 명령을 실행하지 못하게 막고 싶을 때",
+  "model": "claude-sonnet-5-5 (written directly in chat)",
+  "at": "2026-12-09"
+ },
+ "2611cd979765c151f2f7d9bad94cc846024bea1b46269d237909708941f40559": {
+  "en": "to run AI models on an AKS cluster with AI Runway, from GPU checks to first deployment",
+  "ko": "AKS 클러스터에서 AI Runway로 GPU 확인부터 첫 배포까지 AI 모델을 돌리고 싶을 때",
+  "model": "claude-sonnet-5-5 (written directly in chat)",
+  "at": "2026-12-09"
+ },
+ "53a3948b344c63eebc353183f0a48998923254b3e8e4f66d45923ae641ca7a18": {
+  "en": "to have the assistant's confusing last message explained again more clearly",
+  "ko": "방금 받은 답변이 이해되지 않아서 더 알아듣기 쉽게 다시 설명받고 싶을 때",
+  "model": "claude-sonnet-5-5 (written directly in chat)",
+  "at": "2026-12-09"
+ },
+ "cd37449f16d6021593cf8e7ab2ea2d2df90f13317d92b77df1068616d17f189a": {
+  "en": "for Husky pre-commit hooks that run formatting, type checks and tests",
+  "ko": "커밋 전에 코드 정리, 타입 검사, 테스트가 자동으로 돌도록 Husky 훅을 설정하고 싶을 때",
+  "model": "claude-sonnet-5-5 (written directly in chat)",
+  "at": "2026-12-09"
+ },
+ "570b63b5918a5f2b602d518af0239d2082ab47937d69d0531747132f99018d7c": {
+  "en": "to turn raw notes for an article into a sequence of ideas",
+  "ko": "글을 쓰는 중이고 날것의 메모를 순서가 있는 흐름으로 엮고 싶을 때",
+  "model": "claude-sonnet-5-5 (written directly in chat)",
+  "at": "2026-12-09"
+ },
+ "57410b7c5d7065e66e6312d9fdf7feb121cbf1a344e84f50bd39cb737624aec6": {
+  "en": "to shape raw material for an article paragraph by paragraph",
+  "ko": "글을 쓰는 중이고 자료를 문단별로 다듬어 글 모양으로 만들고 싶을 때",
+  "model": "claude-sonnet-5-5 (written directly in chat)",
+  "at": "2026-12-09"
+ },
+ "5eebf09abda4ae2d70711d16e1b640c2aca94118d4ae951272183170ebdefd00": {
+  "en": "to collect loose fragments before giving a piece of writing structure",
+  "ko": "글을 막 시작해서 구조를 잡기 전에 흩어진 조각들을 먼저 모으고 싶을 때",
+  "model": "claude-sonnet-5-5 (written directly in chat)",
+  "at": "2026-12-09"
+ },
+ "ed2e1fcde48dc5662a3af215a671410bfee74bc692a7d228c942814ae414b1ca": {
+  "en": "to set up coding exercise folders with problems, solutions and explanations",
+  "ko": "문제, 풀이, 설명이 들어 있는 실습 문제 폴더 구조를 만들어야 할 때",
+  "model": "claude-sonnet-5-5 (written directly in chat)",
+  "at": "2026-12-09"
+ },
+ "247ec3cf2d0a90530429bd7c1ce0f01b0de82309d831a169ddbb9745d740db93": {
+  "en": "to replace `as` type casts in TypeScript tests with the shoehorn library",
+  "ko": "타입스크립트 테스트의 `as` 형변환을 shoehorn 라이브러리로 바꾸고 싶을 때",
+  "model": "claude-sonnet-5-5 (written directly in chat)",
+  "at": "2026-12-09"
+ },
+ "7c6560acea9172c4803ae6ccafe7f4e98f2d122494b4814bc4a35597a2e749da": {
+  "en": "to set up Entra Agent Identities and token exchange for AI agents on Azure",
+  "ko": "Azure에서 AI 에이전트용 Entra 에이전트 신원과 토큰 교환을 설정해야 할 때",
+  "model": "claude-sonnet-5-5 (written directly in chat)",
+  "at": "2026-12-09"
+ },
+ "e652dd5f18806da2b644a03386300c75cf53dae0c103c8f6b0b6991e1e48641f": {
+  "en": "to be grilled about the specs of workflows I plan to build",
+  "ko": "내가 만들 작업 흐름의 명세에 대해 집요하게 질문받고 싶을 때",
+  "model": "claude-sonnet-5-5 (written directly in chat)",
+  "at": "2026-12-09"
+ },
+ "2b7777d0e41fc4318e11da6774feb461de26977197eb4ef512c1fa378909c210": {
+  "en": "to check and improve an Azure Functions or App Service app's reliability, such as zone redundancy",
+  "ko": "Azure Functions나 App Service 앱의 가용 영역 구성 같은 안정성을 점검하고 개선하고 싶을 때",
+  "model": "claude-sonnet-5-5 (written directly in chat)",
+  "at": "2026-12-09"
+ },
+ "846cd3ae8d06d1db74f67156cc4f9a93e0d23af9be9883ff56a49fd71bc2fd67": {
+  "en": "to bring Figma designs and brand assets into a HyperFrames video",
+  "ko": "Figma 디자인과 브랜드 자산을 HyperFrames 영상으로 가져오고 싶을 때",
+  "model": "claude-sonnet-5-5 (written directly in chat)",
+  "at": "2026-12-09"
+ },
+ "1e854e268dbb103047f1ff149b9a7de60f0a88ae9419a88de5bb4400a743afe0": {
+  "en": "to hand my current work to a fresh background agent that continues right away",
+  "ko": "지금 하던 일을 새 백그라운드 에이전트에게 넘겨 바로 이어서 하게 하고 싶을 때",
+  "model": "claude-sonnet-5-5 (written directly in chat)",
+  "at": "2026-12-09"
+ },
+ "93e406e367c871d8e984520ed6b5afb6c73789edd7b596c0b8d3aa8d5a12ab2c": {
+  "en": "to export a Remotion video, still image or timeline file",
+  "ko": "Remotion 영상, 정지 이미지, 타임라인 파일을 내보내고 싶을 때",
+  "model": "claude-sonnet-5-5 (written directly in chat)",
+  "at": "2026-12-09"
+ },
+ "f386c000c3dfa517081e9039488be4edacff0cc5fdc8f4b5d89a4ab6bf7a613e": {
+  "en": "to start a new Remotion video project",
+  "ko": "Remotion으로 새 영상 프로젝트를 시작하고 싶을 때",
+  "model": "claude-sonnet-5-5 (written directly in chat)",
+  "at": "2026-12-09"
+ },
+ "d307fcdc20085279e7ca542a05b9b0b0a8a8717dff76877ff60e5748b536934a": {
+  "en": "to transcribe speech and show animated captions in a Remotion video",
+  "ko": "Remotion 영상에 음성을 받아 적고 움직이는 자막을 넣고 싶을 때",
+  "model": "claude-sonnet-5-5 (written directly in chat)",
+  "at": "2026-12-09"
+ },
+ "fe8d34ac783f5d5a9751fa9fd726d74fd976dce5a73b2ecab486bcdb6366afdd": {
+  "en": "to fill a README gap in reproducing a deep learning paper using the paper's context",
+  "ko": "딥러닝 논문 재현 중 README에 빠진 부분을 논문 내용에서 찾아 채워야 할 때",
+  "model": "claude-sonnet-5-5 (written directly in chat)",
+  "at": "2026-12-09"
+ },
+ "b1345a88a7e2bdcffc6124edc0bbc251d660822e608d31afd2de72b37cf83a6f": {
+  "en": "to polish UI details and animations so a product feels well crafted",
+  "ko": "제품이 정성스럽게 만들어진 느낌이 들도록 화면의 세부와 애니메이션을 다듬고 싶을 때",
+  "model": "claude-sonnet-5-5 (written directly in chat)",
+  "at": "2026-12-09"
+ },
+ "7a585e0aea4457d788e416745e20e7b7d49aa187dcf92799d536458cb7c9466e": {
+  "en": "to read, create or edit Feishu/Lark docs and wikis",
+  "ko": "Feishu(Lark) 문서와 위키를 읽고 만들고 고쳐야 할 때",
+  "model": "claude-sonnet-5-5 (written directly in chat)",
+  "at": "2026-12-09"
+ },
+ "7be5a914919f7abc11c617348f55b68e601b72050a4debc89a4059cc1176db75": {
+  "en": "to scan a deep learning repo and its README to plan a reproduction",
+  "ko": "딥러닝 저장소와 README를 훑어서 결과 재현 계획을 세우고 싶을 때",
+  "model": "claude-sonnet-5-5 (written directly in chat)",
+  "at": "2026-12-09"
+ },
+ "2dd468db1b75125a32c9970db56eb48900a0ad469cf27f57cebf1a01597acf28": {
+  "en": "to run a deep learning repo's smoke test and record the evidence",
+  "ko": "딥러닝 저장소의 간단한 실행 시험을 돌리고 결과 근거를 기록하고 싶을 때",
+  "model": "claude-sonnet-5-5 (written directly in chat)",
+  "at": "2026-12-09"
+ },
+ "b8d609f6b01a87de1b57ed48640567ced42be3a43570344e586cc26d5aa469c5": {
+  "en": "to prepare a conda environment, checkpoints and datasets to reproduce a deep learning repo",
+  "ko": "딥러닝 저장소를 재현하기 위해 conda 환경, 체크포인트, 데이터를 준비해야 할 때",
+  "model": "claude-sonnet-5-5 (written directly in chat)",
+  "at": "2026-12-09"
+ },
+ "83b060490dbc424f2d40e63a88ae62b69e0d264ba2c89cfcd928b1dc3f8a09d9": {
+  "en": "to apply best practices when writing or changing anything in a Postgres database",
+  "ko": "Postgres 데이터베이스에서 무언가를 만들거나 바꿀 때 모범 사례를 적용하고 싶을 때",
+  "model": "claude-sonnet-5-5 (written directly in chat)",
+  "at": "2026-12-09"
+ },
+ "f3956aab25dce4a0f18f14c783aa48c3a6024949a385811c64094266fef094ab": {
+  "en": "to build tables, fields, views and dashboards in Feishu/Lark Base",
+  "ko": "Feishu(Lark) 다차원 표에서 표, 필드, 보기, 대시보드를 만들어야 할 때",
+  "model": "claude-sonnet-5-5 (written directly in chat)",
+  "at": "2026-12-09"
+ }
+}
