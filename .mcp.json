@@ -2,7 +2,7 @@
   "mcpServers": {
     "omakase": {
       "command": "npx",
-      "args": ["-y", "claude-omakase@0.9.4"]
+      "args": ["-y", "claude-omakase@0.9.5"]
     }
   }
 }

@@ -82,7 +82,9 @@ One command installs everything — the MCP server, the omakase-chef skill, and 
 /plugin install claude-omakase@omakase
 ```
 
-Restart your Claude session and the chef is active. The plugin registers the hooks and the MCP server for you.
+Restart Claude Code and ask “Run Omakase’s `doctor_skills` tool.” A health report confirms the MCP server is connected, even when it lists zero skills. To check hook registration, open `/hooks` and look for Omakase under `SessionStart`, `PostToolUse`, and `UserPromptSubmit`.
+
+The plugin registers these hooks automatically. No `settings.json` editing, no separate installer.
 
 ### Manual install (Claude Desktop / other MCP hosts, or à la carte)
 
