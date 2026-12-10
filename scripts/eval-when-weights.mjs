@@ -1,5 +1,6 @@
 #!/usr/bin/env node
-// Runs every retrieval benchmark (v1 34 queries, 300+300 morphology, 56 paired EN/KO) in-process for
+// Runs every retrieval benchmark (v1 34 queries, 300+300 morphology, 56 paired EN/KO, the 20 EN/KO intents of
+// eval-retrieval.mjs through find_skill's search) in-process for
 // several ngram parameter sets, so a weight change is judged on all of them at once.
 //   node --import tsx scripts/eval-when-weights.mjs [--catalog f.json] [--json] [--dump name] cfgName ...
 // Configs: OMK_CONFIGS='{"name":{"W":{"when":0.4}}}' (JSON of NgramParams overrides); "default" = shipped defaults,
@@ -19,6 +20,7 @@ const { buildNgramIndex, DEFAULT_PARAMS } = await import(pathToFileURL(join(root
 const { search } = await import(pathToFileURL(join(root, "src/catalog/search.ts")).href);
 const { CASES, isRelevant } = await import(pathToFileURL(join(root, "evals/judges/cases.mjs")).href);
 const { abCases, isRelevantAB } = await import(pathToFileURL(join(root, "evals/judges/ab-cases.mjs")).href);
+const { SEARCH_CASES } = await import(pathToFileURL(join(root, "scripts/eval-retrieval.mjs")).href);
 const entries = JSON.parse(readFileSync(catalogFile, "utf8")).entries;
 const byId = new Map(entries.map((e) => [e.id, e]));
 const sample = JSON.parse(readFileSync(join(root, "evals/judges/morph-sample.json"), "utf8"));
@@ -62,7 +64,13 @@ function run(cfgName) {
   const params = mk(raw);
   const index = buildNgramIndex(entries, params);
   const ids = (q) => search(entries, q, 20, { index }).map((r) => r.entry.id);
-  const per = { v1: [], morphC: [], morphU: [], abEn: [], abKo: [] };
+  const per = { v1: [], morphC: [], morphU: [], abEn: [], abKo: [], q20: [] };
+  // The 20-intent EN/KO set of eval-retrieval.mjs, run through find_skill's search instead of the hook's rank().
+  const sig = (e) => `${e.id} ${e.name} ${(e.tags ?? []).join(" ")} ${e.description ?? ""}`;
+  for (const c of SEARCH_CASES) {
+    const r = ids(c.query);
+    per.q20.push({ q: c.query, lang: c.lang, rank: r.findIndex((id) => c.match.test(sig(byId.get(id)))) + 1, top: r.slice(0, 3) });
+  }
   for (const c of CASES) {
     const r = ids(c.q);
     per.v1.push({ q: c.q, lang: c.lang, rank: r.findIndex((id) => isRelevant(c, byId.get(id))) + 1, top: r.slice(0, 3) });
@@ -90,6 +98,7 @@ export function summarize(per) {
     v1_mrr: +mrr(per.v1).toFixed(3), v1_at3: at(per.v1, 3), v1_at10: at(per.v1, 10), v1_ko_mrr: +mrr(per.v1.filter((r) => r.lang === "ko")).toFixed(3),
     morphC_at10: at(per.morphC, 10), morphU_at10: at(per.morphU, 10), morphC_at5: at(per.morphC, 5), morphU_at5: at(per.morphU, 5),
     abEn_at3: at(per.abEn, 3), abEn_mrr: +mrr(per.abEn).toFixed(3), abKo_at3: at(per.abKo, 3), abKo_at10: at(per.abKo, 10), abKo_mrr: +mrr(per.abKo).toFixed(3),
+    q20_at1: at(per.q20, 1), q20_at3: at(per.q20, 3), q20_mrr: +mrr(per.q20).toFixed(3),
     koH_at10: at(per.koH, 10), koH_at5: at(per.koH, 5), enH_at10: at(per.enH, 10), enH_at5: at(per.enH, 5),
   };
 }

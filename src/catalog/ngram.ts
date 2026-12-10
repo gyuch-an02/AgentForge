@@ -31,6 +31,11 @@ export interface NgramParams {
   K1: number;
   /** BM25 length normalisation, 0 (none) … 1 (full). */
   B: number;
+  /**
+   * How the purpose line is indexed: "raw" = the sentence as written, "content" = only its content
+   * words (whenKeywords), "novel" = content words whose features are not already in tags/search_terms.
+   */
+  whenText?: "raw" | "content" | "novel" | "verbs" | "tail";
 }
 
 // `when` (the one-line purpose, en + ko) is weighted LOW on purpose. It is prose written by a model,
@@ -54,6 +59,60 @@ const KO_NOISE_BIGRAMS = new Set([
   "해줘", "해주", "주세", "세요", "해요", "하고", "싶어", "싶은", "있는", "에서", "으로", "에게", "해서",
   "하는", "하면", "해야", "좀만", "그리", "이거", "저거", "이게", "합니", "니다", "할까", "할래", "줄래",
 ]);
+
+// --- Purpose-line keywords -------------------------------------------------------------------
+// `when` is display prose. For the index only, cut it down to content words so its sentence glue
+// ("…알아보고 싶을 때", "to … so that …") cannot match a query's verb endings. Rules, not a
+// morphological analyser: one particle OR one verb ending is cut from the end of each Korean word,
+// and words that are glue on their own (or generic verbs once cut) are dropped.
+const KO_PARTICLES = [
+  "으로부터", "에서부터", "에서의", "에서도", "으로도", "이라도", "까지", "부터", "에서", "으로", "에게", "한테",
+  "처럼", "보다", "마다", "이나", "이랑", "과의", "와의", "로의", "에도", "대로",
+  "을", "를", "은", "는", "이", "가", "의", "에", "로", "와", "과", "도", "만", "나", "랑",
+];
+// Verb endings are tried before particles ("설계하는" → 설계, not 설계하); bare 고/며 last.
+const KO_ENDINGS = [
+  "하고", "하거나", "하면서", "하며", "해서", "하는", "하기", "하게", "해야", "하려", "할", "한", "해",
+  "되는", "되고", "되게", "된", "시키고", "시켜", "거나", "면서", "으며", "는지",
+];
+const KO_SUFFIXES = [...KO_ENDINGS, ...KO_PARTICLES, "고", "며"];
+const KO_VERB_SUFFIXES = [...KO_ENDINGS, "고", "며"];
+const KO_GLUE = new Set(
+  (
+    "때 싶을 싶은 싶어 같은 같이 할 한 하는 하고 있는 있고 있을 없는 없이 여러 전에 후에 새 새로 내 그 이 저 수 것 등 " +
+    "필요할 필요한 가능한 맞는 맞게 맞춰 어떤 함께 실제 직접 다른 기존 모든 각 좀 더 잘 바로 쉽게 빠르게 " +
+    "안전하게 제대로 따라 위해 통해 대해 관련 갖춘 쓸 쓰는 쓰고 써서 않고 않게 원할 할지 될 되는 " +
+    "앱을 앱의 앱에 앱이 앱과 웹을 웹의 웹에 웹과 번에 읽고 보고 받고 찾고 넣고 알고 짜고 쓰고 들고 알아보 알아 알 만들 만들어 받 보 쓰 넣 찾 찾아 고르 다루 정하 있 없 하 되 주 가져오 꺼내 살펴보 살펴 파악"
+  ).split(" ")
+);
+const EN_GLUE = new Set(
+  "like using up through across including its them so out without when one s via such them their our who whose which".split(" ")
+);
+
+export type WhenCut = "content" | "verbs" | "tail";
+
+function koContent(word: string, cut: WhenCut): string {
+  if (KO_GLUE.has(word) || KO_SUFFIXES.includes(word)) return "";
+  if (cut === "tail") return word;
+  const list = cut === "verbs" ? KO_VERB_SUFFIXES : KO_SUFFIXES;
+  // A one-letter suffix needs a stem of two letters or more (권한, 회의, 결과, 평가 stay whole).
+  const x = list.find((x) => word.length >= x.length + (x.length === 1 ? 2 : 1) && word.endsWith(x));
+  const w = x ? word.slice(0, -x.length) : word;
+  return w.length >= 2 && !KO_GLUE.has(w) ? w : "";
+}
+
+/** Content words of a purpose line (en or ko), space-separated, for indexing only. */
+export function whenKeywords(text: unknown, cut: WhenCut = "content"): string {
+  const out: string[] = [];
+  for (const m of String(text ?? "").toLowerCase().matchAll(/[a-z0-9]+|[가-힣]+/g)) {
+    const t = m[0];
+    if (t.charCodeAt(0) >= 0xac00) {
+      const c = koContent(t, cut);
+      if (c) out.push(c);
+    } else if (!EN_GLUE.has(t)) out.push(t);
+  }
+  return out.join(" ");
+}
 
 export function stemLatin(w: string): string {
   if (w.length <= 4) return w;
@@ -97,6 +156,15 @@ export interface NgramHit {
   score: number;
 }
 
+/** The purpose line as the index sees it (see NgramParams.whenText). */
+function whenText(e: Entry, params: NgramParams): string {
+  if (!e.when) return "";
+  const raw = `${e.when.en ?? ""} ${e.when.ko ?? ""}`;
+  const mode = params.whenText ?? "raw";
+  if (mode === "raw") return raw;
+  return whenKeywords(raw, mode === "verbs" || mode === "tail" ? mode : "content");
+}
+
 const idSegs = (id: string) => String(id ?? "").split(/[-_/.]+/).filter(Boolean).join(" ");
 
 /** Build the inverted index. O(corpus): ~450 ms for the 5.4k-entry catalog. */
@@ -115,7 +183,13 @@ export function buildNgramIndex(entries: Entry[], params: NgramParams = DEFAULT_
     add((e.tags ?? []).join(" "), W.tag);
     add((e.search_terms ?? []).join(" , "), W.term);
     add(e.category ?? "", W.cat);
-    if (e.when) add(`${e.when.en ?? ""} ${e.when.ko ?? ""}`, W.when);
+    if (e.when) {
+      const text = whenText(e, params);
+      if (params.whenText === "novel") {
+        const known = new Set(features(`${(e.tags ?? []).join(" ")} ${(e.search_terms ?? []).join(" , ")}`));
+        for (const f of features(text)) if (!known.has(f)) bag.set(f, (bag.get(f) ?? 0) + W.when);
+      } else add(text, W.when);
+    }
     add(e.description ?? "", W.desc);
     let len = 0;
     for (const [f, tf] of bag) {
@@ -168,13 +242,13 @@ export function ngramRank(
  * (recommend_skills tells Claude to use them to explain WHY a pick fits). Only
  * called for the few entries that are actually returned.
  */
-export function explainMatch(entry: Entry, query: string): string[] {
+export function explainMatch(entry: Entry, query: string, params: NgramParams = DEFAULT_PARAMS): string[] {
   const qf = new Set(features(query, { isQuery: true }));
   const fields: [string, string][] = [
     ["name", `${idSegs(entry.id)} ${entry.name}`],
     ["tag", (entry.tags ?? []).join(" ")],
     ["term", (entry.search_terms ?? []).join(" , ")],
-    ["when", entry.when ? `${entry.when.en} ${entry.when.ko}` : ""],
+    ["when", whenText(entry, params)],
     ["description", entry.description ?? ""],
   ];
   const out: string[] = [];
