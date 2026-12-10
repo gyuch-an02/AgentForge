@@ -48,7 +48,7 @@ function loadSessionState(file) {
 export function evaluateSessionStart(ctx = {}) {
   const source = String(ctx.source ?? "startup");
   if (!FRESH_SOURCES.has(source)) {
-    return { shouldNudge: false };
+    return { shouldNudge: false, reason: "not-fresh-source" };
   }
 
   const now = ctx.now ?? Date.now();
@@ -65,7 +65,7 @@ export function evaluateSessionStart(ctx = {}) {
 
   // Cooldown applies consistently to BOTH onboarding and pruning nudges.
   if (cooldownMs > 0 && now - sessionState.lastNudgeAt < cooldownMs) {
-    return { shouldNudge: false };
+    return { shouldNudge: false, reason: "cooldown" };
   }
 
   const { starterPack: pack } = loadHookCatalogIndex();
@@ -90,7 +90,7 @@ export function evaluateSessionStart(ctx = {}) {
     return now - lastOffered >= 30 * DAY_MS;
   });
 
-  if (candidate && nudgeAllowed(sessionId, now)) {
+  if (candidate && nudgeAllowed(sessionId, "prune", now)) {
     const additionalContext =
       `[omakase session-start] Prune check: The skill "${candidate.id}" was installed over 30 days ago ` +
       `and has been inactive for ${candidate.inactive_days} days. Before other work, ask the user in one gentle sentence: ` +
@@ -107,21 +107,25 @@ export function evaluateSessionStart(ctx = {}) {
 
     return {
       shouldNudge: true,
+      reason: "prune",
       type: "prune",
       skillId: candidate.id,
       additionalContext,
     };
   }
 
-  if (packComplete || !nudgeAllowed(sessionId, now)) {
-    return { shouldNudge: false };
+  if (packComplete) {
+    return { shouldNudge: false, reason: "pack-complete" };
+  }
+  if (!nudgeAllowed(sessionId, "onboarding", now)) {
+    return { shouldNudge: false, reason: "budget" };
   }
 
   const additionalContext =
     "[omakase session-start] A new session just started. If the user's first message already " +
     "asks for a specific skill or describes a recurring manual workflow (e.g., 'every week I...', " +
     "'I always have to...', 'I keep doing X by hand'), skip starter pack onboarding for now and " +
-    "handle that specific workflow directly (call omakase.find_skill with English keywords and " +
+    "handle that specific workflow directly (call omakase.find_skill with core keywords in English and the user's language, and " +
     "serve one matching pick). Otherwise, run the omakase-chef skill's *Session start* routine ONCE: " +
     "call omakase.list_installed_skills and follow its `next_step` field (for a brand-new user or " +
     "starter-pack gap, call omakase.recommend_skills with NO context). Serve at most one nudge; " +
@@ -135,6 +139,7 @@ export function evaluateSessionStart(ctx = {}) {
 
   return {
     shouldNudge: true,
+    reason: "onboarding",
     type: "onboarding",
     additionalContext,
   };
@@ -156,13 +161,18 @@ export function evaluatePromptSubmit(ctx = {}) {
   }
 
   // Slash commands and `!` shell pass-throughs are instructions to the harness, not a description of work.
-  if (prompt.length < MIN_PROMPT_CHARS || prompt.startsWith("/") || prompt.startsWith("!")) {
-    return { shouldNudge: false };
+  if (prompt.length < MIN_PROMPT_CHARS) {
+    return { shouldNudge: false, reason: "too-short" };
+  }
+  if (prompt.startsWith("/") || prompt.startsWith("!")) {
+    return { shouldNudge: false, reason: "command" };
   }
 
-  // Budget first: tiny file lets us skip parsing the multi-MB catalog on most prompts.
-  if (!nudgeAllowed(sessionId, now)) {
-    return { shouldNudge: false };
+  // Budget first: tiny file lets us skip parsing the multi-MB catalog on most
+  // prompts. Only the suggest allowance (and the session total) matter here —
+  // an onboarding or repetition nudge earlier in the session does not block it.
+  if (!nudgeAllowed(sessionId, "suggest", now)) {
+    return { shouldNudge: false, reason: "budget" };
   }
 
   const minInstalls = envNum("OMAKASE_SUGGEST_MIN_INSTALLS", PROACTIVE_DEFAULTS.minInstalls);
@@ -172,7 +182,7 @@ export function evaluatePromptSubmit(ctx = {}) {
     minStars >= PROACTIVE_DEFAULTS.absoluteMinStars;
   const catalog = useCompactIndex ? loadHookCatalogIndex().proactive : loadCatalogEntries();
   if (catalog.length === 0) {
-    return { shouldNudge: false };
+    return { shouldNudge: false, reason: "no-catalog" };
   }
 
   const repeatMs = envNum("OMAKASE_SUGGEST_REPEAT_DAYS", 30) * DAY_MS;
@@ -182,15 +192,19 @@ export function evaluatePromptSubmit(ctx = {}) {
   const declined = declinedIds();
   const relaxed = ctx.relaxed !== undefined ? Boolean(ctx.relaxed) : hasRecentRepetition(now);
 
+  const gate = { minInstalls, minStars, relaxed };
   const best = pickSuggestion(catalog, prompt, {
-    minInstalls,
-    minStars,
-    relaxed,
+    ...gate,
     skip: (e) =>
       isInstalled(e, installed) || declined.has(e.id) || now - (seen[e.id] ?? 0) < repeatMs,
   });
   if (!best) {
-    return { shouldNudge: false };
+    // "below-gate": nothing in the catalog cleared the quality floor + phrase
+    // match. "skipped": something did, but it is installed, declined, or was
+    // shown within the repeat window. Telling them apart costs a second pass,
+    // so only when someone is tracing.
+    const skipped = ctx.explain === true && pickSuggestion(catalog, prompt, gate) !== null;
+    return { shouldNudge: false, reason: skipped ? "skipped" : "below-gate", relaxed };
   }
 
   if (commit) {
@@ -220,6 +234,8 @@ export function evaluatePromptSubmit(ctx = {}) {
 
   return {
     shouldNudge: true,
+    reason: "suggest",
+    relaxed,
     type: "suggest",
     skillId: e.id,
     additionalContext,

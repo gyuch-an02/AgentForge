@@ -8,6 +8,7 @@ import { handle as installSkill } from "./install-skill.js";
 import { renderSkillTable, renderChecklist, type RenderRow } from "../catalog/render.js";
 import * as blocklist from "../blocklist.js";
 import type { Entry } from "../types.js";
+import { logQueryEvent } from "../query-log.js";
 
 export const recommendInput = z.object({
   context: z
@@ -119,6 +120,13 @@ export async function handle(args: z.infer<typeof recommendInput>, server?: Serv
   const results = search(catalog.entries, rankQuery, args.limit + installedIds.size)
     .filter((r) => notInstalled(r.entry))
     .slice(0, args.limit);
+  logQueryEvent({
+    type: "recommend_skills",
+    query: rankQuery,
+    query_source: ask ? "context" : "profile",
+    limit: args.limit,
+    results,
+  });
   return {
     mode: "profile-search" as const,
     profile_summary: profile,
@@ -224,7 +232,7 @@ async function serveStarterPack(opts: {
 
   for (const e of chosen) {
     try {
-      const r = await installSkill({ id: e.id, force: false, inputs: {} });
+      const r = await installSkill({ id: e.id, force: false, inputs: {} }, { via: "recommend_picker" });
       installedNow.push({
         id: e.id,
         skill_dir: r.skill_dir,

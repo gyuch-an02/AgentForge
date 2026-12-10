@@ -9,6 +9,8 @@ export interface HookEventContext {
   commit?: boolean;
   cooldownHours?: number;
   relaxed?: boolean;
+  /** Spend a second retrieval pass to tell "below-gate" from "skipped" (tracing only). */
+  explain?: boolean;
 }
 
 export interface HookDecision {
@@ -16,6 +18,9 @@ export interface HookDecision {
   type?: "onboarding" | "prune" | "suggest" | "repetition";
   additionalContext?: string;
   skillId?: string;
+  /** The branch the evaluation ended in (trace vocabulary, evals/judges/DESIGN.md §12). */
+  reason?: string;
+  relaxed?: boolean;
 }
 
 export function evaluateSessionStart(ctx?: Partial<HookEventContext>): HookDecision;

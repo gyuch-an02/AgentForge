@@ -221,6 +221,29 @@ export function carryOverEnrichment(previousEntries, entries) {
 }
 
 /**
+ * Remove `search_terms` that are nothing but skillsmp seed queries.
+ *
+ * The skillsmp adapter used to store the query a hit came back under
+ * ("file management" for the docx skill) as the entry's only search term. That is
+ * a property of the marketplace's fuzzy ranking, not of the skill, and it also
+ * kept enrich-catalog (which fills EMPTY terms only) from ever covering the entry.
+ * An entry whose terms are ALL seed queries was never enriched, so its terms go;
+ * an enriched entry that happens to contain a seed word among its own terms stays.
+ * The next enrich run then fills the emptied entries.
+ */
+export function stripSeedQueryTerms(entries, seedQueries) {
+  const seeds = new Set([...seedQueries].map((q) => String(q).toLowerCase()));
+  return entries.map((e) => {
+    const terms = e.search_terms;
+    if (!Array.isArray(terms) || terms.length === 0) return e;
+    if (!terms.every((t) => seeds.has(String(t).toLowerCase()))) return e;
+    const rest = { ...e };
+    delete rest.search_terms;
+    return rest;
+  });
+}
+
+/**
  * Drop every entry whose skill files come from a blocked repo or repo path
  * (handpicked/blocked-repos.json: "owner/repo" or "owner/repo/sub/dir"):
  * leaked vendor prompts, scanner test fixtures, …

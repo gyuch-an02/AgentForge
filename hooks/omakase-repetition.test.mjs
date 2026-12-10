@@ -203,12 +203,23 @@ test("malformed stdin exits cleanly without output", () => {
   assert.equal(res.stdout.trim(), "");
 });
 
-test("repetition nudges draw from the shared budget: a second habit in the same session stays quiet", () => {
+test("repetition has its own allowance: a second habit in the same session stays quiet", () => {
   const home = freshHome();
   assert.notEqual(repeat("pytest tests/", 3, home), "", "first habit nudges");
-  assert.equal(repeat("ruff check src/", 3, home), "", "second habit, same session → budget spent");
-  const env = { OMAKASE_NUDGES_PER_SESSION: "5" };
-  assert.notEqual(repeat("mypy src/", 3, home, env), "", "control: with budget it would nudge");
+  assert.equal(repeat("ruff check src/", 3, home), "", "second habit, same session → repetition allowance spent");
+  const env = { OMAKASE_REPETITION_PER_SESSION: "5" };
+  assert.notEqual(repeat("mypy src/", 3, home, env), "", "control: with a bigger allowance it would nudge");
+});
+
+test("no daily cap: four habits found in four different sessions all nudge", () => {
+  const home = freshHome();
+  const docs = ["CHANGELOG.md", "STATUS.md", "ROADMAP.md", "NOTES.md"];
+  docs.forEach((doc, k) => {
+    // Each doc is edited in three separate sessions; the third one is the nudge.
+    let out = "";
+    for (let i = 0; i < 3; i++) out = runEdit(`/repo/${doc}`, home, `sess-${k}-${i}`);
+    assert.notEqual(out, "", `habit ${k + 1} (${doc}) nudges in its own session`);
+  });
 });
 
 test("a bare interpreter running a script is not a task signature", () => {

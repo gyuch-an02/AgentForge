@@ -82,6 +82,11 @@ export interface Entry {
   // a query ("crawl a site") hit a skill described differently ("web scraping")
   // WITHOUT any model at serving time — the terms ship inside catalog.json.
   search_terms?: string[];
+  // "When would a user reach for this?" — one plain sentence in English and one in
+  // Korean, generated at build time by scripts/generate-when.mjs and cached by a
+  // hash of the entry's text (scripts/when-cache.json). Indexed by search (so a
+  // Korean request can hit an English-only description). Absent until generated.
+  when?: { en: string; ko: string };
   i18n?: Record<string, { name?: string; description?: string }>;
   install: Install;
   requirements?: string[];
