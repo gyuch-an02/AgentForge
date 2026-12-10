@@ -23,7 +23,7 @@
 // word-level gate: silence is the default there, and n-gram recall would make it
 // speak more. See evals/judges/DESIGN.md §1-3.
 
-import { explainMatch, getNgramIndex, ngramRank } from "./ngram.js";
+import { explainMatch, getNgramIndex, ngramRank, type NgramIndex } from "./ngram.js";
 import type { Entry } from "../types.js";
 
 export interface SearchResult {
@@ -35,6 +35,8 @@ export interface SearchResult {
 export interface SearchOptions {
   /** Entries to leave out (e.g. the user's blocklist). Applied after indexing, so the index stays shared. */
   exclude?: (entry: Entry) => boolean;
+  /** Prebuilt index (experiments with other weights); default is the shared per-catalog index. */
+  index?: NgramIndex;
 }
 
 const PRIOR_SCALE = 0.12;
@@ -59,7 +61,7 @@ export function search(
   const exactQuery = query.trim().toLowerCase();
   if (exactQuery.length === 0) return [];
 
-  const index = getNgramIndex(entries);
+  const index = opts.index ?? getNgramIndex(entries);
   const hits = ngramRank(index, query, {
     limit: Math.max(POOL, limit),
     ...(opts.exclude ? { skip: opts.exclude } : {}),
