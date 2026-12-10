@@ -7,6 +7,9 @@
  *
  * State: ~/.claude/omakase-state/{session,prune,nudges}.json (no network, no telemetry)
  * Tunables: OMAKASE_SESSION_COOLDOWN_HOURS (default 24; set 0 to fire every start)
+ * Budget:   onboarding and prune share one "start" nudge per session that does not
+ *           use up the suggest/repetition allowances; it still counts toward
+ *           OMAKASE_NUDGES_PER_SESSION (default 3, 0 = every nudge off).
  */
 
 import { readStdin, trace, cwdHash, hookVia } from "./_shared.mjs";

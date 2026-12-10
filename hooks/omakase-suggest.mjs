@@ -8,8 +8,10 @@
  * State: ~/.claude/omakase-state/{suggest,nudges,usage}.json. No network, no telemetry.
  * Tunables: OMAKASE_SUGGEST_MIN_INSTALLS / _MIN_STARS (quality floor),
  *           OMAKASE_SUGGEST_REPEAT_DAYS (default 30),
- *           OMAKASE_NUDGES_PER_SESSION (default 1) / OMAKASE_NUDGES_PER_DAY (default
- *           unlimited) for the shared budget; OMAKASE_TRACE=1 for the local trace.
+ *           OMAKASE_SUGGEST_PER_SESSION (default 1) for this hook's own allowance,
+ *           OMAKASE_NUDGES_PER_SESSION (default 3 over all hooks; 0 = off) /
+ *           OMAKASE_NUDGES_PER_DAY (default unlimited) for the shared ceilings
+ *           (see the budget block in _shared.mjs); OMAKASE_TRACE=1 for the local trace.
  */
 
 import { readStdin, trace, traceEnabled, promptDigest, cwdHash, hookVia } from "./_shared.mjs";

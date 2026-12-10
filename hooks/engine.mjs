@@ -90,7 +90,7 @@ export function evaluateSessionStart(ctx = {}) {
     return now - lastOffered >= 30 * DAY_MS;
   });
 
-  if (candidate && nudgeAllowed(sessionId, now)) {
+  if (candidate && nudgeAllowed(sessionId, "prune", now)) {
     const additionalContext =
       `[omakase session-start] Prune check: The skill "${candidate.id}" was installed over 30 days ago ` +
       `and has been inactive for ${candidate.inactive_days} days. Before other work, ask the user in one gentle sentence: ` +
@@ -117,7 +117,7 @@ export function evaluateSessionStart(ctx = {}) {
   if (packComplete) {
     return { shouldNudge: false, reason: "pack-complete" };
   }
-  if (!nudgeAllowed(sessionId, now)) {
+  if (!nudgeAllowed(sessionId, "onboarding", now)) {
     return { shouldNudge: false, reason: "budget" };
   }
 
@@ -168,8 +168,10 @@ export function evaluatePromptSubmit(ctx = {}) {
     return { shouldNudge: false, reason: "command" };
   }
 
-  // Budget first: tiny file lets us skip parsing the multi-MB catalog on most prompts.
-  if (!nudgeAllowed(sessionId, now)) {
+  // Budget first: tiny file lets us skip parsing the multi-MB catalog on most
+  // prompts. Only the suggest allowance (and the session total) matter here —
+  // an onboarding or repetition nudge earlier in the session does not block it.
+  if (!nudgeAllowed(sessionId, "suggest", now)) {
     return { shouldNudge: false, reason: "budget" };
   }
 

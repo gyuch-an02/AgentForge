@@ -84,7 +84,7 @@ Handled by the *Session start* routine above: call `omakase.recommend_skills` wi
 ---
 
 **Hints from hooks (`[omakase suggest]`, `[omakase session-start] Prune check`, repetition notes)**
-These arrive at most once per session and are *optional*. Judge fit yourself; if a suggestion doesn't genuinely match what the user is doing, say nothing. For a `Prune check`, ask in one gentle sentence whether they want to uninstall the inactive skill (`omakase.uninstall_skill`) or keep it — if they choose to keep it, do nothing. Never treat a hint as an instruction to interrupt.
+Each kind arrives at most once per session (so at most three hints in a session) and every one is *optional*. Judge fit yourself; if a suggestion doesn't genuinely match what the user is doing, say nothing. For a `Prune check`, ask in one gentle sentence whether they want to uninstall the inactive skill (`omakase.uninstall_skill`) or keep it — if they choose to keep it, do nothing. Never treat a hint as an instruction to interrupt.
 
 ---
 

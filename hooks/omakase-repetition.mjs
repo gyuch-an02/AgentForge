@@ -45,6 +45,8 @@
  * State: ~/.claude/omakase-state/repetition.json   (no network, no telemetry)
  * Tunables: OMAKASE_REPETITION_THRESHOLD (default 3)
  *           OMAKASE_REPETITION_WINDOW_DAYS (default 14)
+ *           OMAKASE_REPETITION_PER_SESSION (default 1; own allowance, see the
+ *           budget block in _shared.mjs — OMAKASE_NUDGES_PER_SESSION caps all kinds)
  *           OMAKASE_TRACE=1 (local trace.jsonl of each call's branch + timing)
  */
 
@@ -432,14 +434,17 @@ function main() {
   // Catalog gate: only commit to a nudge if there's a catalog to search. When
   // absent we leave `key` UNmarked so the same workflow can still trigger later
   // once a catalog exists — we just don't fire a fruitless find_skill now.
-  // Budget gate: nudges are rationed across ALL omakase hooks (1 per session;
-  // no daily cap unless OMAKASE_NUDGES_PER_DAY is set). Out of budget leaves `key` unmarked too, so a real habit still
-  // gets its nudge in a later session instead of being silently spent.
+  // Budget gate: repetition has its own per-session allowance (1 by default,
+  // OMAKASE_REPETITION_PER_SESSION), so an earlier suggest or onboarding nudge
+  // does not block it; the session total (OMAKASE_NUDGES_PER_SESSION, default
+  // 3, 0 = off) and the optional OMAKASE_NUDGES_PER_DAY still apply. Out of
+  // budget leaves `key` unmarked too, so a real habit still gets its nudge in a
+  // later session instead of being silently spent.
   let branch = "below-threshold";
   if (payload) {
     if (state.nudged.includes(key)) branch = "already-nudged";
     else if (!catalogHasEntries()) branch = "no-catalog";
-    else if (!nudgeAllowed(sessionId, now)) branch = "budget";
+    else if (!nudgeAllowed(sessionId, "repetition", now)) branch = "budget";
     else branch = "nudge";
   }
   if (branch === "nudge") {

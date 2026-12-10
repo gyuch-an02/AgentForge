@@ -6,8 +6,11 @@
 //   node scripts/eval-suggest.mjs                       # ~/.claude/history.jsonl
 //   node scripts/eval-suggest.mjs --history path.jsonl --catalog catalog.json
 //   node scripts/eval-suggest.mjs --no-budget           # raw gate, ignore the budget + 30-day repeat
-//   node scripts/eval-suggest.mjs --per-session 2 --per-day 3   # budget to replay (default 1, none)
-//   node scripts/eval-suggest.mjs --table               # day cap 3 vs none x 1/2/3 per session
+//   node scripts/eval-suggest.mjs --per-session 3 --suggest-per-session 1 --per-day none
+//                                                       # budget to replay (these are the defaults)
+//   node scripts/eval-suggest.mjs --onboarding          # also replay session-start onboarding
+//   node scripts/eval-suggest.mjs --table               # old shared budget vs per-kind budget
+//   node scripts/eval-suggest.mjs --table-day           # day cap 3 vs none x shared 1/2/3 per session
 //   node scripts/eval-suggest.mjs --ignore-installed    # as if no skills were installed
 //
 // The output quotes your own prompts — don't paste it into issues or PRs.
@@ -56,24 +59,43 @@ const prompts = readFileSync(historyPath, "utf8")
 
 const DAY = 24 * 60 * 60 * 1000;
 
-// Replay the gate under a budget. perSession / perDay mirror the hook's shared
-// budget (hooks/_shared.mjs: per session, and an optional rolling-24h cap);
-// the 30-day "don't show the same skill again" window applies whenever a
-// budget does. Only the suggest hook is replayed: repetition and session-start
-// draw from the same budget but need tool/session events history.jsonl lacks.
-function replay({ perSession = 1, perDay = Infinity, budgeted = true } = {}) {
+// Replay the gate under a budget that mirrors hooks/_shared.mjs:
+//   perSession        session total over all kinds (OMAKASE_NUDGES_PER_SESSION)
+//   suggestPerSession the suggest hook's own allowance (OMAKASE_SUGGEST_PER_SESSION)
+//   perDay            optional rolling-24h cap over all kinds (OMAKASE_NUDGES_PER_DAY)
+// The old single shared budget of N is { perSession: N, suggestPerSession: N }.
+// With `onboarding`, the SessionStart hook is replayed too, worst case: a user
+// who never completes the starter pack gets the onboarding nudge at the first
+// prompt of a session whenever its 24h cooldown has passed (it spends the start
+// allowance and counts toward the session total). The 30-day "don't show the
+// same skill again" window applies whenever a budget does. The repetition hook
+// draws from the same session total but needs tool events history.jsonl lacks.
+function replay({ perSession = 3, suggestPerSession = 1, perDay = Infinity, budgeted = true, onboarding = false } = {}) {
   const sessions = new Set();
-  const perSessionCount = new Map();
+  const total = new Map(); // session -> nudges of any kind
+  const suggested = new Map(); // session -> suggest nudges
   const seen = new Map(); // skill id -> last shown
-  const log = []; // timestamps, for the rolling daily cap
+  const log = []; // timestamps of every nudge, for the rolling daily cap
   const fired = [];
+  let onboarded = 0;
+  let lastOnboarding = -Infinity;
+  const underDayCap = (ts) => log.filter((t) => ts - t < DAY).length < perDay;
   for (const p of prompts) {
     const session = p.sessionId ?? "default";
     const ts = Number(p.timestamp) || 0;
-    sessions.add(session);
+    if (!sessions.has(session)) {
+      sessions.add(session);
+      if (budgeted && onboarding && perSession > 0 && ts - lastOnboarding >= DAY && underDayCap(ts)) {
+        total.set(session, 1);
+        log.push(ts);
+        lastOnboarding = ts;
+        onboarded++;
+      }
+    }
     if (budgeted) {
-      if ((perSessionCount.get(session) ?? 0) >= perSession) continue;
-      if (log.filter((t) => ts - t < DAY).length >= perDay) continue;
+      if ((total.get(session) ?? 0) >= perSession) continue;
+      if ((suggested.get(session) ?? 0) >= suggestPerSession) continue;
+      if (!underDayCap(ts)) continue;
     }
     const hit = pickSuggestion(entries, p.display, {
       skip: (e) => isInstalled(e, installed) || (budgeted && ts - (seen.get(e.id) ?? -Infinity) < 30 * DAY),
@@ -86,11 +108,12 @@ function replay({ perSession = 1, perDay = Infinity, budgeted = true } = {}) {
       skill: hit.entry.name,
       why: hit.reasons.slice(0, 3),
     });
-    perSessionCount.set(session, (perSessionCount.get(session) ?? 0) + 1);
+    total.set(session, (total.get(session) ?? 0) + 1);
+    suggested.set(session, (suggested.get(session) ?? 0) + 1);
     seen.set(hit.entry.id, ts);
     log.push(ts);
   }
-  return { fired, sessions };
+  return { fired, sessions, onboarded };
 }
 
 // Local calendar day (set TZ to choose the zone), for per-day counts.
@@ -132,15 +155,45 @@ console.log(
     (prompts.length ? `, ${dayOf(first)} .. ${dayOf(last)}` : "")
 );
 
+const f1 = (x) => x.toFixed(2);
+const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+
 if (args.includes("--table")) {
-  // Day cap off (the new default) vs the old 3/day, per-session cap 1/2/3.
+  // The old single shared budget (N of any kind) vs the per-kind budget
+  // (suggest 1 of its own, session total 3), each without and with onboarding
+  // replayed. No day cap (the default since job 1410).
+  const plans = [
+    { label: "shared 1 (old default)", perSession: 1, suggestPerSession: 1 },
+    { label: "shared 2", perSession: 2, suggestPerSession: 2 },
+    { label: "shared 3", perSession: 3, suggestPerSession: 3 },
+    { label: "per-kind: suggest 1, total 3 (new default)", perSession: 3, suggestPerSession: 1 },
+    { label: "per-kind: suggest 2, total 3", perSession: 3, suggestPerSession: 2 },
+  ];
+  const rows = [];
+  for (const plan of plans) {
+    for (const onboarding of [false, true]) {
+      const r = replay({ ...plan, onboarding });
+      rows.push({ ...plan, onboarding, onboarded: r.onboarded, ...distribution(r.fired) });
+    }
+  }
+  console.log("");
+  console.log("| budget | onboarding | suggest nudges | onboarding nudges | suggest per active day: mean | max (date) | sessions suggested | per session: mean | max |");
+  console.log("|---|---|---|---|---|---|---|---|---|");
+  for (const r of rows) {
+    console.log(
+      `| ${r.label} | ${r.onboarding ? "replayed" : "off"} | ${r.total} | ${r.onboarding ? r.onboarded : "-"} | ${f1(r.dayMean)} | ` +
+        `${r.dayMax} (${r.busiestDay}) | ${r.sessionsNudged}/${r.sessions} | ${f1(r.sessMean)} | ${r.sessMax} |`
+    );
+  }
+  console.log(`\n(${rows[0].activeDays} active days; "day" = local calendar day, TZ=${tz})`);
+} else if (args.includes("--table-day")) {
+  // Day cap 3 vs none, shared budget 1/2/3 per session (the job-1410 table).
   const rows = [];
   for (const perDay of [3, Infinity]) {
     for (const perSession of [1, 2, 3]) {
-      rows.push({ perDay, perSession, ...distribution(replay({ perSession, perDay }).fired) });
+      rows.push({ perDay, perSession, ...distribution(replay({ perSession, suggestPerSession: perSession, perDay }).fired) });
     }
   }
-  const f1 = (x) => x.toFixed(2);
   console.log("");
   console.log("| day cap | per session | nudges | per active day: mean | p90 | max (date) | days > 3 | sessions nudged | per session: mean | max |");
   console.log("|---|---|---|---|---|---|---|---|---|---|");
@@ -150,17 +203,21 @@ if (args.includes("--table")) {
         `${r.dayMax} (${r.busiestDay}) | ${r.daysOver3} | ${r.sessionsNudged}/${r.sessions} | ${f1(r.sessMean)} | ${r.sessMax} |`
     );
   }
-  console.log(`\n(${rows[0].activeDays} active days; "day" = local calendar day, TZ=${Intl.DateTimeFormat().resolvedOptions().timeZone})`);
+  console.log(`\n(${rows[0].activeDays} active days; "day" = local calendar day, TZ=${tz})`);
 } else {
-  const perSession = Number(opt("--per-session", 1));
+  const perSession = Number(opt("--per-session", 3));
+  const suggestPerSession = Number(opt("--suggest-per-session", 1));
   const perDayArg = opt("--per-day", "none");
   const perDay = perDayArg === "none" ? Infinity : Number(perDayArg);
-  const { fired, sessions } = replay({ perSession, perDay, budgeted: budget });
+  const onboarding = args.includes("--onboarding");
+  const { fired, sessions, onboarded } = replay({ perSession, suggestPerSession, perDay, budgeted: budget, onboarding });
   const firedSessions = new Set(fired.map((f) => f.session)).size;
   console.log(
     `nudges:   ${fired.length} (${((fired.length / Math.max(prompts.length, 1)) * 100).toFixed(2)}% of prompts` +
       (budget
-        ? `, ${firedSessions}/${sessions.size} sessions; ${perSession}/session, day cap ${perDayArg})`
+        ? `, ${firedSessions}/${sessions.size} sessions; suggest ${suggestPerSession}/session, ` +
+          `total ${perSession}/session, day cap ${perDayArg}` +
+          (onboarding ? `; ${onboarded} onboarding nudges replayed)` : ")")
         : ", budget off)")
   );
   for (const f of fired.slice(-40)) console.log(`  [${f.skill}] ${f.why.join(",")}  ←  ${f.prompt}`);

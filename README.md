@@ -304,7 +304,16 @@ Three [Claude Code hooks](https://docs.claude.com/en/docs/claude-code/hooks) mak
 | `omakase-repetition.mjs` | `PostToolUse` (Bash + edits; Skill/Read for usage tracking) | Tracks command workflows (single commands **and** multi-step chains via n-gram detection) **and repeated edits to the same file** (`edit:<name>`, counted once per session) in one **cross-session** file with timestamps; when a task recurs 3× within a rolling window, nudges Claude to find a matching skill. Primitive tools (`grep`, `cut`, `find`, …) and VCS/build plumbing (`git status`, `npm run`, `gh pr`, …) are filtered out, so only whole tasks trigger it. Stays silent if no catalog is available. |
 | `omakase-suggest.mjs` | `UserPromptSubmit` | Stays silent unless a prompt clearly asks for something an **established** skill does — human-verified, or widely installed (skills.sh) in a well-starred repo — and you don't have it. One stray matching word never qualifies; a skill shown once isn't shown again for 30 days. |
 
-**One shared nudge budget.** All three hooks draw from the same allowance: **1 unprompted nudge per session**, with no daily cap unless you set one (`OMAKASE_NUDGES_PER_DAY`). Measure it on your own history with `node scripts/eval-suggest.mjs` (replays `~/.claude/history.jsonl` locally and prints what would have fired; `--table` compares per-session caps 1–3 with and without a 3/day cap).
+**Nudge budget, per kind.** Each kind of unprompted nudge gets its own allowance per session, so a weak prompt suggestion can't use up the turn a real repetition hint needed:
+
+| Kind | Per session | Env |
+|---|---|---|
+| prompt suggestion (`omakase-suggest`) | 1 | `OMAKASE_SUGGEST_PER_SESSION` |
+| repetition hint (`omakase-repetition`) | 1 | `OMAKASE_REPETITION_PER_SESSION` |
+| session start (onboarding or prune, `omakase-session-start`) | 1, shared by both; does not use up the two above | — (plus its 24 h cooldown) |
+| **all kinds together** | **3** | `OMAKASE_NUDGES_PER_SESSION` |
+
+`OMAKASE_NUDGES_PER_SESSION=0` turns every nudge off (useful for bot or scheduled sessions); `=1` brings back the old single shared budget, where the first nudge of any kind wins. A per-kind value of `0` turns off just that kind. There is no daily cap unless you set one (`OMAKASE_NUDGES_PER_DAY`, a rolling 24 h cap over all kinds). Measure it on your own history with `node scripts/eval-suggest.mjs` (replays `~/.claude/history.jsonl` locally and prints what would have fired; `--table` compares the old shared budget with the per-kind one, with and without onboarding replayed; `--table-day` compares per-session caps 1–3 with and without a 3/day cap).
 
 Register them in your Claude Code `settings.json` (the installer prints this block with your real paths filled in):
 
@@ -330,7 +339,7 @@ Register them in your Claude Code `settings.json` (the installer prints this blo
 }
 ```
 
-Tunable via env vars: `OMAKASE_NUDGES_PER_SESSION` (default 1) and `OMAKASE_NUDGES_PER_DAY` (default unset = no daily cap; a number turns on a rolling 24 h cap) for the shared budget; `OMAKASE_SESSION_COOLDOWN_HOURS` (default 24), `OMAKASE_REPETITION_THRESHOLD` (default 3), `OMAKASE_REPETITION_WINDOW_DAYS` (default 14), `OMAKASE_SUGGEST_MIN_INSTALLS` (default 1000), `OMAKASE_SUGGEST_MIN_STARS` (default 200), `OMAKASE_SUGGEST_REPEAT_DAYS` (default 30). All are local-only — no network, no telemetry.
+Tunable via env vars: `OMAKASE_SUGGEST_PER_SESSION` (default 1), `OMAKASE_REPETITION_PER_SESSION` (default 1), `OMAKASE_NUDGES_PER_SESSION` (default 3 over all kinds; 0 = off) and `OMAKASE_NUDGES_PER_DAY` (default unset = no daily cap; a number turns on a rolling 24 h cap) for the nudge budget; `OMAKASE_SESSION_COOLDOWN_HOURS` (default 24), `OMAKASE_REPETITION_THRESHOLD` (default 3), `OMAKASE_REPETITION_WINDOW_DAYS` (default 14), `OMAKASE_SUGGEST_MIN_INSTALLS` (default 1000), `OMAKASE_SUGGEST_MIN_STARS` (default 200), `OMAKASE_SUGGEST_REPEAT_DAYS` (default 30). All are local-only — no network, no telemetry.
 
 **Measuring it (opt-in local trace).** Set `OMAKASE_TRACE=1` and every hook run, and every `find_skill` / `install_skill` / `offer_skill` / `recommend_skills` call of the MCP server, appends one JSON line to `~/.claude/omakase-state/trace.jsonl` (rotated to `trace.1.jsonl` at `OMAKASE_TRACE_MAX_BYTES`, default 2 MB). Prompts are never written: only their length and a 16-hex SHA-256 prefix; the working directory is stored as a 10-hex hash. `find_skill` queries are stored verbatim: they are search keywords Claude wrote, but Claude may copy words from your request into them. Nothing leaves the machine. Summarize with `node scripts/trace-report.mjs` (calls and latency per hook and registration path, branch counts, double registration, `find_skill` queries, nudge → search → install). To turn it on, add it to the `env` block of the settings file Claude Code actually reads:
 

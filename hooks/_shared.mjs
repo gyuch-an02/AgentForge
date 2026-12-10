@@ -209,14 +209,30 @@ export function isInstalled(entry, names) {
   );
 }
 
-// ONE budget for every unprompted nudge (suggest + repetition + session-start
-// hooks). Each hook used to pace itself, so together they still interrupted ~7
-// times a session. An omakase chef taps your shoulder once per session. There
-// is no daily cap by default: a day of many short sessions should not go silent
-// after the third one (OMAKASE_NUDGES_PER_DAY re-enables a rolling 24h cap).
-const NUDGES_PER_SESSION = envCount("OMAKASE_NUDGES_PER_SESSION", 1);
-const NUDGES_PER_DAY = envCount("OMAKASE_NUDGES_PER_DAY", Infinity);
+// Unprompted nudges (session-start, suggest, repetition hooks) are rationed per
+// session, BY KIND, under one session-wide ceiling:
+//
+//   suggest     OMAKASE_SUGGEST_PER_SESSION     (default 1)
+//   repetition  OMAKASE_REPETITION_PER_SESSION  (default 1)
+//   start       onboarding + prune share 1 per session (the SessionStart hook
+//               also has its own 24h cooldown); NOT counted against the
+//               suggest/repetition allowances
+//   total       OMAKASE_NUDGES_PER_SESSION      (default 3) — every kind counts.
+//               0 turns every nudge off (bot profiles); 1 restores the old
+//               single shared budget ("first nudge of any kind wins").
+//
+// One shared budget of 1 let a weak suggestion spend the session's only nudge
+// and silence a real repetition signal, and let onboarding crowd out the first
+// suggestion for a new user (job 1410/1412 measurements, DESIGN.md §13–14).
+// There is no daily cap by default: a day of many short sessions should not go
+// silent after the third one (OMAKASE_NUDGES_PER_DAY re-enables a rolling 24h
+// cap over all kinds).
+//
+// nudges.json keeps the format it always had — {log: [{session, kind, ts}]} —
+// so a file written by an older version reads fine; entries without a known
+// kind still count toward the session total.
 const DAY_MS = 24 * 60 * 60 * 1000;
+const START_KINDS = new Set(["onboarding", "prune"]);
 
 function envCount(name, fallback) {
   const raw = process.env[name];
@@ -227,23 +243,67 @@ function envCount(name, fallback) {
   return Number.isFinite(n) && n >= 0 ? n : fallback;
 }
 
+/** The budget group a nudge kind is counted in. */
+export function nudgeGroup(kind) {
+  const k = String(kind ?? "");
+  return START_KINDS.has(k) ? "start" : k;
+}
+
+/**
+ * Effective limits, read from the environment on every call (cheap; lets tests
+ * and long-lived processes see changes). Unknown kinds get 1 per session.
+ */
+export function nudgeLimits() {
+  return {
+    session: envCount("OMAKASE_NUDGES_PER_SESSION", 3),
+    day: envCount("OMAKASE_NUDGES_PER_DAY", Infinity),
+    groups: {
+      suggest: envCount("OMAKASE_SUGGEST_PER_SESSION", 1),
+      repetition: envCount("OMAKASE_REPETITION_PER_SESSION", 1),
+      start: 1,
+    },
+  };
+}
+
 const budgetFile = () => join(stateDir(), "nudges.json");
 
 function loadBudget(now) {
   const s = loadJson(budgetFile(), {});
-  const log = Array.isArray(s.log) ? s.log : [];
-  // Rolling 24h, so nothing is keyed on a calendar day / timezone.
-  return { log: log.filter((n) => n && now - n.ts < DAY_MS) };
+  const log = Array.isArray(s?.log) ? s.log : [];
+  // Rolling 24h, so nothing is keyed on a calendar day / timezone. Drop
+  // anything that is not a well-formed record instead of failing on it.
+  return {
+    log: log.filter(
+      (n) => n && typeof n === "object" && Number.isFinite(Number(n.ts)) && now - Number(n.ts) < DAY_MS
+    ),
+  };
 }
 
-/** May a proactive nudge fire for this session right now? Read-only. */
-export function nudgeAllowed(sessionId, now = Date.now()) {
+/**
+ * Why a `kind` nudge may not fire for this session right now, or null if it
+ * may. Read-only. Reasons: "off" (session total is 0), "day", "session",
+ * "kind".
+ */
+export function nudgeBlocked(sessionId, kind, now = Date.now()) {
+  const limits = nudgeLimits();
+  if (limits.session <= 0) return "off";
+  const group = nudgeGroup(kind);
+  const groupLimit = limits.groups[group] ?? 1;
+  if (groupLimit <= 0) return "kind";
   const { log } = loadBudget(now);
-  if (log.length >= NUDGES_PER_DAY) return false;
-  return log.filter((n) => n.session === sessionId).length < NUDGES_PER_SESSION;
+  if (log.length >= limits.day) return "day";
+  const mine = log.filter((n) => n.session === sessionId);
+  if (mine.length >= limits.session) return "session";
+  if (mine.filter((n) => nudgeGroup(n.kind) === group).length >= groupLimit) return "kind";
+  return null;
 }
 
-/** Spend one nudge from the shared budget. */
+/** May a `kind` nudge fire for this session right now? Read-only. */
+export function nudgeAllowed(sessionId, kind, now = Date.now()) {
+  return nudgeBlocked(sessionId, kind, now) === null;
+}
+
+/** Spend one `kind` nudge from this session's budget. */
 export function recordNudge(sessionId, kind, now = Date.now()) {
   const state = loadBudget(now);
   state.log.push({ session: sessionId, kind, ts: now });

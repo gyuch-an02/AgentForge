@@ -102,9 +102,12 @@ unless that env is set — tests rely on it.
 - **Silence is the default.** The suggest hook's gate is `pickSuggestion` in
   `hooks/retrieval.mjs` (quality floor + "prompt names the skill or contains a
   whole synonym phrase") — deliberately stricter than `rank()`, which serves
-  explicit `find_skill` searches. Repetition + suggest share one budget
-  (`nudgeAllowed`/`recordNudge` in `hooks/_shared.mjs`: 1 per session, no daily
-  cap unless `OMAKASE_NUDGES_PER_DAY` is set). Loosening either needs replay
+  explicit `find_skill` searches. The nudge budget is per kind
+  (`nudgeAllowed(session, kind)`/`recordNudge` in `hooks/_shared.mjs`):
+  suggest 1 and repetition 1 per session, onboarding/prune share 1 "start"
+  nudge, and `OMAKASE_NUDGES_PER_SESSION` caps the session total (default 3;
+  0 = all off, keep that for bot profiles). No daily cap unless
+  `OMAKASE_NUDGES_PER_DAY` is set. Loosening the gate or the budget needs replay
   numbers from `scripts/eval-suggest.mjs --table`. `OMAKASE_TRACE=1` turns on a
   local trace (`trace()` in `_shared.mjs`, `src/core/trace.ts`; prompt text is
   never stored) summarized by `scripts/trace-report.mjs`. The MCP never
