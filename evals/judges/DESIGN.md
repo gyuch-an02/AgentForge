@@ -430,3 +430,161 @@ node --import tsx evals/judges/compare-plans.mjs --json A C04 C1 V04 N   # 여�
 node evals/judges/embed/e5.mjs build --deps <deps> --text design --out <deps>/vecs-design.json
 node --import tsx evals/judges/compare-plans.mjs --e5 <deps>/vecs-design.json --deps <deps> --json A E E5only
 ```
+
+## 12. 하루 상한 제거와 훅 실측 기록 (job 1410)
+
+요청은 두 가지였다. 제안을 더 적극적으로 하도록 하루 3번 상한을 없애고, 훅이 실제로 어떤 경로로 몇 번 불리는지 재 보는 것이다. `pickSuggestion`의 품질 문턱은 건드리지 않았다.
+
+### 바꾼 것
+
+1. `hooks/_shared.mjs`의 `NUDGES_PER_DAY` 기본값을 3에서 무제한으로 바꿨다. 남는 상한은 세션당 1번(`OMAKASE_NUDGES_PER_SESSION`)이다. `OMAKASE_NUDGES_PER_DAY=<n>`을 주면 예전처럼 최근 24시간 이동 상한이 다시 걸린다.
+2. 환경 변수를 빈 문자열로 두면 지금까지는 `Number("")`가 0이 되어 "한 번도 제안하지 않음"으로 읽혔다. 이제 빈 값은 설정하지 않은 것으로 본다.
+3. 테스트(`omakase-suggest.test.mjs`, `omakase-repetition.test.mjs`), 훅 머리 주석, README, CLAUDE.md, CHANGELOG의 "하루 3번"을 고쳤다. `skills/omakase-chef/SKILL.md`와 `docs/`에는 하루 상한 언급이 없었다.
+
+### 재생 표
+
+`node scripts/eval-suggest.mjs --table`로 `~/.claude/history.jsonl`(프롬프트 4,071개, 세션 404개, 2026-04-07 ~ 12-10, 프롬프트가 있었던 날 170일)을 제안 훅의 판정에 그대로 다시 흘렸다. "하루"는 서울 시각 달력 날짜다.
+
+| 하루 상한 | 세션당 | 제안 수 | 하루 평균 | 하루 p90 | 하루 최대(날짜) | 3번 넘은 날 | 제안 받은 세션 | 세션당 평균 | 세션당 최대 |
+|---|---|---|---|---|---|---|---|---|---|
+| 3 | 1 | 61 | 0.36 | 1 | 3 (10-16) | 0 | 61/404 | 0.15 | 1 |
+| 3 | 2 | 76 | 0.45 | 1 | 3 (10-16) | 0 | 62/404 | 0.19 | 2 |
+| 3 | 3 | 80 | 0.47 | 2 | 3 (05-29) | 0 | 62/404 | 0.20 | 3 |
+| 없음 | 1 | 62 | 0.36 | 1 | 3 (10-16) | 0 | 62/404 | 0.15 | 1 |
+| 없음 | 2 | 76 | 0.45 | 1 | 4 (10-16) | 2 | 62/404 | 0.19 | 2 |
+| 없음 | 3 | 80 | 0.47 | 1 | 4 (10-16) | 2 | 61/404 | 0.20 | 3 |
+
+읽는 법은 이렇다.
+
+1. 세션당 1번이 유지되는 한 하루 상한은 이 기록에서 거의 걸리지 않는다. 상한을 없애도 61건이 62건이 될 뿐이다. 제안을 막는 것은 하루 상한이 아니라 품질 문턱이다(세션 404개 가운데 제안이 나간 세션이 62개).
+2. 더 적극적으로 하려면 세션당 상한을 올리는 쪽이 효과가 있다. 2로 올리면 76건(+23%), 3이면 80건이다. 늘어나는 몫은 이미 제안을 받은 세션에서 두 번째, 세 번째 제안이 나가는 것이라 제안 받는 세션 수는 그대로다.
+3. 세션당 3에서 제안 받은 세션이 61로 하나 줄어든다. 한 번 보인 스킬은 30일 동안 다시 보이지 않으므로, 앞 세션이 그 스킬을 먼저 써 버린 경우다.
+4. 이 재생은 제안 훅(UserPromptSubmit)만 다룬다. history.jsonl에는 프롬프트만 있어서 반복 감지(PostToolUse)와 세션 시작 안내는 재생할 수 없다. 실제로는 세 훅이 한 예산을 나눠 쓰므로 세 훅을 합친 수는 이 표보다 많다.
+
+그래서 기본값은 세션당 1로 두었다. 올릴지는 아래 기록기로 실제 전환율(제안이 검색과 설치로 이어지는 비율)을 본 뒤 정하는 게 맞다.
+
+### 기록기 (`OMAKASE_TRACE=1`)
+
+켜야만 동작한다. 기본은 꺼져 있고, 꺼져 있으면 파일을 만들지 않는다. 외부로 보내는 것은 없고 stdout도 쓰지 않는다(MCP 서버의 stdout은 JSON-RPC 전용).
+
+1. 위치: `<CLAUDE_CONFIG_DIR 또는 ~/.claude>/omakase-state/trace.jsonl`, 한 줄에 JSON 하나. 파일이 `OMAKASE_TRACE_MAX_BYTES`(기본 2 MB)를 넘으면 `trace.1.jsonl`로 한 번 돌리고 새로 쓴다. 최대 약 4 MB다.
+2. 공통 필드: `ts`, `event`, `pid`, `session`(Claude 세션 id), `cwd`(작업 폴더 경로의 SHA-256 앞 10자리), `ms`.
+3. 훅 기록(`hook:SessionStart`, `hook:UserPromptSubmit`, `hook:PostToolUse`)에는 `via`(훅 파일을 어디서 읽었나: `plugin`, `manual`, `other`), `branch`(코드가 끝난 분기), 제안이 나갔으면 `nudge`와 `skill`이 붙는다. `ms`는 node 프로세스가 시작된 뒤 훅이 끝날 때까지 걸린 시간이라 모듈 적재가 들어가고 셸이 node를 띄우는 시간은 빠진다. 제안 훅과 세션 시작 훅은 판정 함수만의 시간 `evalMs`도 남긴다.
+4. MCP 기록: `mcp:find_skill`은 검색어 원문, 결과 수, 상위 5개 id와 점수를 남긴다. `mcp:install_skill`은 id, 성공 여부, 파일 수, 빠진 파일 수를 남긴다. `mcp:offer_skill`은 id와 mode를 남기고, `mcp:recommend_skills`는 mode, 맥락 길이, 추천 id, 설치된 id를 남긴다. 실패하면 오류 문구 앞 200자를 남긴다.
+
+분기 이름은 다음과 같다.
+
+1. SessionStart: `not-fresh-source`(resume 등), `cooldown`, `prune`(안 쓰는 스킬 정리 제안), `pack-complete`, `budget`, `onboarding`(시작 묶음 안내)
+2. UserPromptSubmit: `too-short`, `command`(`/`나 `!`로 시작), `budget`, `no-catalog`, `below-gate`(문턱을 넘는 스킬이 없음), `skipped`(문턱은 넘었지만 이미 설치했거나 거절했거나 30일 안에 보였음), `suggest`
+3. PostToolUse: `usage-tracked`, `usage-ignored`(Skill, Read 사용 기록), `other-tool`, `no-signature`(가려낸 명령이 없음), `below-threshold`, `already-nudged`, `no-catalog`, `budget`, `nudge`
+
+`skipped`와 `below-gate`를 가르려면 제외 목록 없이 판정을 한 번 더 돌려야 한다. 이 재판정은 기록기가 켜졌을 때만 한다.
+
+개인정보 처리 원칙은 이렇게 정했다.
+
+1. 프롬프트 원문은 저장하지 않는다. 길이(코드 포인트 수)와 SHA-256 앞 16자리만 남긴다. 같은 프롬프트가 두 번 들어왔는지 가리는 데는 이것으로 충분하다. 원문이 필요하면 보고 시점에 같은 기계의 history.jsonl과 해시를 맞춰 보면 된다. 기록 파일 자체에는 원문이 남지 않는다.
+2. 작업 폴더 경로도 해시(앞 10자리)만 남긴다. 훅 기록과 MCP 기록을 같은 프로젝트로 묶는 데만 쓴다.
+3. `recommend_skills`의 맥락 문장은 길이만 남긴다.
+4. `find_skill` 검색어는 원문으로 남긴다. 사용자 문장이 아니라 Claude가 만든 키워드라서(11절의 안내 변경) 검색 품질을 보려면 원문이 필요하다. 다만 Claude가 사용자 문장을 그대로 옮겨 넣을 수도 있다는 점은 README에 적었다.
+5. `via`는 경로 대신 `plugin`, `manual`, `other` 셋 중 하나로 줄여 남긴다.
+
+`scripts/trace-report.mjs`는 기록을 읽어 다섯 가지를 낸다.
+
+1. 경로(훅 이벤트와 `via`, MCP 도구)별 호출 수, 세션 수, 지연 중앙값, p90, 최대
+2. 훅별 분기 분포
+3. 이중 등록: 같은 세션의 같은 계기(tool_use_id, 프롬프트 해시, source)가 10초 안에 다른 프로세스에서 두 번 기록되면 같은 훅이 두 번 등록된 것으로 본다.
+4. find_skill 검색어 목록과 상위 결과
+5. 제안 → 검색 → 설치 이어짐: 제안 뒤 15분 안의 `find_skill`이나 `recommend_skills`, 30분 안의 설치(`install_skill` 성공, `offer_skill`의 `installed`, `recommend_skills`의 설치)를 센다. 같은 세션 id로 묶고, MCP 기록에 세션 id가 없으면 같은 작업 폴더 해시로 묶는다. 제안과 상관없이 사용자가 먼저 검색을 부탁한 경우도 시간이 맞으면 이어진 것으로 세므로, 이 비율은 상한값이다.
+
+### 훅이 어떤 경로로 등록돼 있나 (읽기만 함)
+
+1. `~/.claude/settings.json`(실체는 `/data3/newhome/gyuch_an02/.claude`)에는 omakase 훅 명령이 없다. `enabledPlugins`에 `claude-omakase@omakase: true`만 있다.
+2. Orca 프로필 두 개(`~/.orca/claude-profiles/e6404597…`, `fa0a1a89…`)의 settings.json도 같다. 훅 명령은 없고 플러그인만 켜져 있다. 두 프로필의 `plugins`는 `~/.claude/plugins`로 가는 링크다.
+3. 수동 설치 자리인 `~/.claude/hooks/omakase`는 없다(`~/.claude/hooks`와 두 프로필의 `hooks` 폴더 모두 비어 있다). claude-omakase 저장소의 `.claude/settings.local.json`에도 훅은 없다.
+4. `installed_plugins.json`의 claude-omakase는 0.9.3이고, 그 캐시의 hooks.json은 저장소와 같다. 지난 세션 기록에 남은 ps 출력에도 `…/plugins/cache/omakase/claude-omakase/0.9.3/hooks/omakase-repetition.mjs`가 보인다.
+
+결론은 플러그인 한 경로로만 등록돼 있고 이중 실행은 없다는 것이다. 수동 스니펫과 플러그인을 함께 쓰는 사용자라면 기록의 `via`가 `plugin`과 `manual` 둘로 나오고 trace-report의 "Double registration"에 잡힌다.
+
+### 실제 세션 측정 (`claude -p` 4회)
+
+잡 샌드박스 안에서 claude 2.1.341의 `claude -p --model sonnet --plugin-dir <임시 플러그인>`을 네 번 돌렸다. 임시 플러그인에는 이 작업트리의 훅 파일 사본과 카탈로그를 넣었다. 훅 명령 앞에 `CLAUDE_CONFIG_DIR`, `XDG_*`를 임시 폴더로 붙여 상태 파일이 사용자나 잡 프로필에 쓰이지 않게 했고, MCP 서버는 빌드한 `dist/server.js`를 `CLAUDE_OMAKASE_CATALOG_URL=off`로 띄웠다. 상태가 빈 채로 시작했으므로 첫 세션은 새 사용자와 같다. 네 세션은 같은 임시 상태를 이어 썼다.
+
+| 세션 | 프롬프트 | SessionStart | UserPromptSubmit | PostToolUse | MCP |
+|---|---|---|---|---|---|
+| 1 | docx 스킬을 찾아 달라(설치는 말고) | onboarding (제안) | budget | 없음 | find_skill 1회 |
+| 2 | stats.py를 쓰고 한 번 돌려라 | cooldown | below-gate | Bash no-signature 2, Write below-threshold 1 | 없음 |
+| 3 | `python3 stats.py`를 세 번 따로 돌려라 | cooldown | below-gate | Bash no-signature 3 | 없음 |
+| 4 | `git diff --stat`을 세 번 따로 돌려라 | cooldown | suggest (diff-intake) | Bash below-threshold 2, budget 1 | 없음 |
+
+호출 수는 예상과 같았다. 세션마다 SessionStart 1번, 사용자 턴마다 UserPromptSubmit 1번, matcher에 걸리는 도구 호출마다 PostToolUse 1번이다. 네 세션에서 각각 4, 4, 9번이었고 이중 실행은 없었다.
+
+훅 지연(`ms`, node 시작부터 훅 끝까지)은 다음과 같다.
+
+1. SessionStart: 쿨다운으로 바로 끝나면 50~53 ms, 시작 묶음을 카탈로그와 맞춰 보는 onboarding은 193 ms
+2. UserPromptSubmit: 예산이 없어 카탈로그를 읽지 않으면 60 ms, 판정을 끝까지 하면 177~298 ms(판정 자체 128~247 ms)
+3. PostToolUse: 대부분 51~65 ms. 세 번째 반복에서 카탈로그가 있는지 확인하느라 카탈로그를 읽은 경우가 179 ms
+4. Claude 쪽에서 잰 SessionStart 벽시계 시간은 232 ms로 훅 안에서 잰 193 ms보다 약 40 ms 길다. 셸과 node를 띄우는 시간이다. 그래서 훅 하나에 실제로는 `ms`에 40 ms쯤 더 든다.
+5. 세션 4는 훅에만 약 540 ms(+ 띄우는 시간 5×40 ms)를 썼다.
+6. MCP find_skill 첫 호출은 772 ms였다. 서버가 뜬 뒤 첫 호출이라 색인을 만드는 시간이 들어 있다.
+
+이 측정에서 알게 된 것은 다음과 같다.
+
+1. MCP 서버도 `CLAUDE_CODE_SESSION_ID`를 받는다. 그래서 MCP 기록의 `session`이 훅 기록과 같은 값으로 찍혔고, 작업 폴더 해시로 묶는 대체 경로는 이번에 쓰이지 않았다.
+2. 새 사용자의 첫 세션에서는 SessionStart의 onboarding 안내가 세션당 1번을 먼저 써 버린다. 세션 1에서 사용자가 스킬을 찾아 달라고 했는데도 제안 훅은 `budget`으로 끝났다(이 경우는 사용자가 직접 찾았으니 문제는 없다).
+3. 세션 4에서 제안 훅이 "Review the working tree … git diff --stat" 프롬프트에 diff-intake를 골랐고, Claude는 맞지 않는다고 보고 사용자에게 말하지 않았다. 제안 훅의 오탐이다. 그리고 이 제안이 예산을 쓰는 바람에 같은 세션의 반복 감지(`git diff` 세 번)는 `budget`으로 막혔다. 세션당 2였다면 반복 감지 안내가 나갔을 것이다.
+4. `python3 stats.py`처럼 인터프리터로 스크립트를 돌리는 명령은 설계대로 `no-signature`다(개발 중인 스크립트를 여러 번 돌리는 것은 습관이 아니다).
+5. find_skill 검색어는 "markdown to docx Word report generation 마크다운 워드 보고서"로, 11절에서 바꾼 안내대로 영어와 한국어 키워드였다. 상위 5에 docx 스킬은 없었지만(1위 csv-insights) Claude는 15개 후보에서 anthropics-skills-docx를 골라 답했다.
+
+### 지난 세션 기록에서 본 것
+
+사용자의 지난 Claude Code 세션 기록(`~/.claude/projects/*/*.jsonl`, 프로젝트 폴더 28개)에서 omakase 훅이 맥락을 덧붙인 흔적(`attachment`의 hook 항목)을 읽기만 했다. 훅이 아무것도 내보내지 않은 호출은 기록에 남지 않으므로 호출 수가 아니라 "말을 건 횟수"다. 대부분 하루 상한이 생기기 전 옛 버전의 기록이고, 같은 내용이 되풀이 저장된 것이 섞였을 수 있다.
+
+| 훅 | 덧붙인 횟수 | 세션 수 |
+|---|---|---|
+| UserPromptSubmit 제안 | 910 | 128 |
+| PostToolUse:Bash 반복 감지 | 712 | 39 |
+| PostToolUse:Edit | 23 | 7 |
+| PostToolUse:Write | 13 | 4 |
+| SessionStart | 15 | 15 |
+
+1. 예산이 없던 시기에는 제안이 하루 67번(11-19), 114번(12-01)까지 나갔다. 0.9.x가 깔린 12-08 뒤로는 12-09, 12-10 모두 3번으로 옛 하루 상한에 맞춰져 있다.
+2. Claude가 잰 훅 시간(출력이 있었던 호출만) 중앙값은 PostToolUse:Bash 반복 감지 172 ms(298건), SessionStart:startup 98 ms(13건), SessionStart:clear 141 ms였다. 이번 실측의 50~300 ms와 같은 범위다.
+3. SessionStart가 디스크가 가득 차서(ENOSPC) 실패한 기록이 하나 있다. 훅은 Claude 작업을 막지 않았다.
+
+### 동시 세션과 봇
+
+`~/.claude/omakase-state/nudges.json`의 최근 기록 세 줄은 서로 다른 세션 셋이 7 ms 안에 같은 스킬(linear-cli)을 제안받은 것이다. 세 세션은 Orca 봇(coo, lit, sec)이었다. 2026-12-10 12:00(서울)에 길이 2,200자 안팎의 서로 다른 정기 프롬프트를 동시에 받았다. 두 가지를 알 수 있다.
+
+1. 예산 파일은 읽고 판단하고 쓰는 사이에 잠금이 없어서, 동시에 뜬 세션은 서로의 기록을 보지 못한다. 하루 상한이 있을 때는 이 경쟁 때문에 상한을 넘을 수 있었다. 하루 상한을 없앤 지금은 세션당 상한만 남았고, 한 세션 안의 훅은 차례로 불리므로 이 경쟁이 결과를 바꾸지 않는다.
+2. 사람이 아닌 봇 세션도 제안을 받는다. 하루 상한이 없으면 정기적으로 뜨는 봇 세션마다 하루에 한 번씩 제안이 나갈 수 있다. 봇 프로필에서는 `OMAKASE_NUDGES_PER_SESSION=0`을 env에 두면 끌 수 있다(빈 값이 아니라 0).
+
+### 재지 못한 것
+
+1. 사용자의 실제 대화형 세션(Orca 프로필, TUI)에서의 호출은 재지 못했다. 사용자 설정은 읽기만 했고, 기록기를 켜려면 사용자 설정에 env를 넣어야 한다. 아래 안내를 따르면 모인다.
+2. `claude -p` 4회는 모두 sonnet, 비어 있는 상태, 작은 임시 프로젝트였다. 설치된 스킬이 많은 실제 상태에서는 `skipped`가 늘 것이다.
+3. 실제 사용에서 제안이 검색과 설치로 이어지는 비율은 아직 0건이다(이번 세션에서는 설치를 하지 않았다). trace-report의 전환율 칸은 실사용 기록이 쌓여야 의미가 있다.
+4. 플러그인 캐시의 0.9.3 훅에는 기록기가 없다. 기록기는 이 변경이 배포된 버전부터 동작한다.
+
+### 실사용 기록을 모으는 법
+
+1. 이 변경이 들어간 버전으로 플러그인을 갱신한다(`/plugin` 에서 claude-omakase 업데이트).
+2. Claude Code가 실제로 읽는 설정 파일의 `env`에 한 줄을 넣는다.
+
+   ```json
+   "env": { "OMAKASE_TRACE": "1" }
+   ```
+
+   기본 설정은 `~/.claude/settings.json`이다. Orca로 띄우는 세션은 프로필마다 따로 있는 `~/.orca/claude-profiles/<프로필>/home/settings.json`을 읽는다(링크가 아닌 별도 파일). 두 프로필 모두 쓰면 두 파일에 다 넣는다. 기록 파일은 플러그인과 마찬가지로 `~/.claude/omakase-state/`로 모인다(프로필의 omakase-state가 그쪽으로 가는 링크다). 훅은 Claude Code의 env를 물려받고 MCP 서버도 같은 env로 뜨므로 이 한 줄로 셋 다 켜진다.
+3. 새 세션부터 기록된다. 며칠 쓴 뒤 저장소에서 `node scripts/trace-report.mjs`(기본 위치를 읽는다) 또는 `--since 2026-12-11`, `--json`으로 본다.
+4. 끄려면 그 줄을 지운다. 기록 파일은 지워도 된다.
+
+### 다시 재는 법
+
+```bash
+TZ=Asia/Seoul node scripts/eval-suggest.mjs --table                 # 하루 상한 x 세션당 상한 재생 표 (약 2분 30초)
+node scripts/eval-suggest.mjs --per-session 2 --per-day none        # 한 조합만
+node scripts/trace-report.mjs --trace <path>/trace.jsonl            # 기록 요약
+# claude -p 실측: 임시 플러그인(.claude-plugin/plugin.json, hooks/ 사본 + hooks.json 명령 앞에
+# CLAUDE_CONFIG_DIR=<임시> OMAKASE_TRACE=1, ../catalog.json, .mcp.json 은 node dist/server.js)을 만들고
+OMAKASE_TRACE=1 claude -p --plugin-dir <임시 플러그인> --permission-mode bypassPermissions "<프롬프트>"
+```

@@ -12,13 +12,16 @@
 import {
   readFileSync,
   writeFileSync,
+  appendFileSync,
   renameSync,
   rmSync,
   mkdirSync,
   existsSync,
   readdirSync,
   statSync,
+  realpathSync,
 } from "node:fs";
+import { createHash } from "node:crypto";
 import { homedir } from "node:os";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -206,15 +209,21 @@ export function isInstalled(entry, names) {
   );
 }
 
-// ONE budget for every unprompted nudge (suggest + repetition hooks). Each hook
-// used to pace itself, so together they still interrupted ~7 times a session.
-// An omakase chef taps your shoulder once.
+// ONE budget for every unprompted nudge (suggest + repetition + session-start
+// hooks). Each hook used to pace itself, so together they still interrupted ~7
+// times a session. An omakase chef taps your shoulder once per session. There
+// is no daily cap by default: a day of many short sessions should not go silent
+// after the third one (OMAKASE_NUDGES_PER_DAY re-enables a rolling 24h cap).
 const NUDGES_PER_SESSION = envCount("OMAKASE_NUDGES_PER_SESSION", 1);
-const NUDGES_PER_DAY = envCount("OMAKASE_NUDGES_PER_DAY", 3);
+const NUDGES_PER_DAY = envCount("OMAKASE_NUDGES_PER_DAY", Infinity);
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 function envCount(name, fallback) {
-  const n = Number(process.env[name]);
+  const raw = process.env[name];
+  // Unset or blank means "use the default" — Number("") is 0, which would
+  // silently turn a blank variable into "never nudge".
+  if (raw === undefined || raw.trim() === "") return fallback;
+  const n = Number(raw);
   return Number.isFinite(n) && n >= 0 ? n : fallback;
 }
 
@@ -239,6 +248,100 @@ export function recordNudge(sessionId, kind, now = Date.now()) {
   const state = loadBudget(now);
   state.log.push({ session: sessionId, kind, ts: now });
   writeStateAtomic(budgetFile(), state);
+}
+
+// ---------------------------------------------------------------------------
+// Opt-in local trace (OMAKASE_TRACE=1). One JSON object per line in
+// <stateDir>/trace.jsonl, recording which hook/tool ran, which branch it ended
+// in, and how long it took — so "does the nudge actually reach the user, and
+// does it lead anywhere" can be measured on a real machine. Never sent
+// anywhere, never written to stdout (hook stdout is Claude's input; the MCP
+// server's stdout is the JSON-RPC stream). Prompts are NOT stored: only their
+// length and a short hash (promptDigest). See evals/judges/DESIGN.md §12.
+// ---------------------------------------------------------------------------
+
+const TRACE_MAX_BYTES_DEFAULT = 2 * 1024 * 1024;
+
+export function traceEnabled() {
+  return process.env["OMAKASE_TRACE"] === "1";
+}
+
+export function traceFile() {
+  return join(stateDir(), "trace.jsonl");
+}
+
+/**
+ * Append one trace record. No-op unless OMAKASE_TRACE=1. When the file passes
+ * OMAKASE_TRACE_MAX_BYTES (default 2 MB) it is rotated to trace.1.jsonl,
+ * replacing the previous rotation — at most ~2x the cap on disk. Best-effort:
+ * a trace failure never breaks the hook or the tool.
+ */
+export function trace(event, fields = {}) {
+  if (!traceEnabled()) return;
+  try {
+    const file = traceFile();
+    mkdirSync(dirname(file), { recursive: true });
+    const max = envCount("OMAKASE_TRACE_MAX_BYTES", TRACE_MAX_BYTES_DEFAULT);
+    try {
+      if (statSync(file).size >= max) renameSync(file, join(dirname(file), "trace.1.jsonl"));
+    } catch {
+      /* no file yet */
+    }
+    const line = JSON.stringify({ ts: new Date().toISOString(), event, pid: process.pid, ...fields });
+    appendFileSync(file, line + "\n", "utf8");
+  } catch {
+    /* best-effort */
+  }
+}
+
+/**
+ * What the trace keeps of a user prompt: its length and the first 16 hex chars
+ * of its sha256 (to count repeats / join against the local history.jsonl at
+ * report time). Never the text itself.
+ */
+export function promptDigest(prompt) {
+  const text = String(prompt ?? "").trim();
+  return {
+    promptLen: [...text].length,
+    promptHash: createHash("sha256").update(text).digest("hex").slice(0, 16),
+  };
+}
+
+/** Short hash of a working directory — lets the report pair hook and MCP events of one project. */
+export function cwdHash(cwd) {
+  if (!cwd) return undefined;
+  return createHash("sha256").update(String(cwd)).digest("hex").slice(0, 10);
+}
+
+/**
+ * Where this hook file was loaded from: "plugin" when it sits under
+ * CLAUDE_PLUGIN_ROOT, "manual" for the ~/.claude/hooks/omakase copy written by
+ * the installer, else "other" (a checkout, a test). Two lines for one event
+ * with different `via` = the hook is registered twice.
+ */
+export function hookVia(hookUrl = import.meta.url) {
+  let file;
+  try {
+    file = fileURLToPath(hookUrl);
+  } catch {
+    return "other";
+  }
+  // import.meta.url is already symlink-resolved; the roots may not be
+  // (a plugins dir symlinked into another profile), so resolve them too.
+  const norm = (p) => {
+    let real = p;
+    try {
+      real = realpathSync(p);
+    } catch {
+      /* keep as given */
+    }
+    return real.replace(/\\/g, "/").replace(/\/+$/, "");
+  };
+  const here = norm(file);
+  const root = process.env["CLAUDE_PLUGIN_ROOT"];
+  if (root && here.startsWith(norm(root) + "/")) return "plugin";
+  if (here.startsWith(norm(join(claudeConfigDir(), "hooks", "omakase")) + "/")) return "manual";
+  return "other";
 }
 
 /** Read + JSON.parse a state file, returning `fallback` on any failure. */

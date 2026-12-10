@@ -45,6 +45,7 @@
  * State: ~/.claude/omakase-state/repetition.json   (no network, no telemetry)
  * Tunables: OMAKASE_REPETITION_THRESHOLD (default 3)
  *           OMAKASE_REPETITION_WINDOW_DAYS (default 14)
+ *           OMAKASE_TRACE=1 (local trace.jsonl of each call's branch + timing)
  */
 
 import { readFileSync, realpathSync } from "node:fs";
@@ -58,6 +59,9 @@ import {
   nudgeAllowed,
   recordNudge,
   recordToolSkillUsage,
+  trace,
+  cwdHash,
+  hookVia,
 } from "./_shared.mjs";
 
 const THRESHOLD = Number(process.env.OMAKASE_REPETITION_THRESHOLD || 3);
@@ -325,21 +329,34 @@ function main() {
   // `null` / a bare number is valid JSON but not a hook payload.
   if (!input || typeof input !== "object") process.exit(0);
   const toolName = input.tool_name;
+  const sessionId = String(input.session_id || "default");
+  // Every exit below names its branch for the opt-in trace (OMAKASE_TRACE=1).
+  const finish = (branch, extra = {}) => {
+    trace("hook:PostToolUse", {
+      session: sessionId,
+      cwd: cwdHash(input.cwd),
+      via: hookVia(),
+      tool: toolName,
+      toolUseId: input.tool_use_id,
+      branch,
+      ...extra,
+      ms: Math.round(performance.now()),
+    });
+    process.exit(0);
+  };
   // Track real skill usage (including natural-language auto-triggered Skill calls)
   // before exiting for non-Bash/Edit tools.
   if (toolName === "Skill" || toolName === "Read") {
-    recordToolSkillUsage(toolName, input.tool_input, Date.now());
-    process.exit(0);
+    const tracked = recordToolSkillUsage(toolName, input.tool_input, Date.now());
+    finish(tracked ? "usage-tracked" : "usage-ignored");
   }
   const isEdit = EDIT_TOOLS.has(toolName);
-  if (toolName !== "Bash" && !isEdit) process.exit(0);
+  if (toolName !== "Bash" && !isEdit) finish("other-tool");
 
   const sigs = isEdit
     ? [editSignature(input.tool_input)].filter(Boolean)
     : signatures(input.tool_input?.command || "");
-  if (sigs.length === 0) process.exit(0);
-
-  const sessionId = String(input.session_id || "default");
+  if (sigs.length === 0) finish("no-signature");
 
   const now = Date.now();
   const file = join(stateDir(), "repetition.json");
@@ -415,15 +432,17 @@ function main() {
   // Catalog gate: only commit to a nudge if there's a catalog to search. When
   // absent we leave `key` UNmarked so the same workflow can still trigger later
   // once a catalog exists — we just don't fire a fruitless find_skill now.
-  // Budget gate: nudges are rationed across ALL omakase hooks (1 per session,
-  // 3 per day). Out of budget leaves `key` unmarked too, so a real habit still
+  // Budget gate: nudges are rationed across ALL omakase hooks (1 per session;
+  // no daily cap unless OMAKASE_NUDGES_PER_DAY is set). Out of budget leaves `key` unmarked too, so a real habit still
   // gets its nudge in a later session instead of being silently spent.
-  if (
-    payload &&
-    !state.nudged.includes(key) &&
-    catalogHasEntries() &&
-    nudgeAllowed(sessionId, now)
-  ) {
+  let branch = "below-threshold";
+  if (payload) {
+    if (state.nudged.includes(key)) branch = "already-nudged";
+    else if (!catalogHasEntries()) branch = "no-catalog";
+    else if (!nudgeAllowed(sessionId, now)) branch = "budget";
+    else branch = "nudge";
+  }
+  if (branch === "nudge") {
     state.nudged.push(key);
     // The dedupe list only ever grew (979 keys on one machine); keep the tail.
     if (state.nudged.length > 300) state.nudged = state.nudged.slice(-300);
@@ -444,7 +463,11 @@ function main() {
       })
     );
   }
-  process.exit(0);
+  finish(branch, {
+    nudge: context ? "repetition" : undefined,
+    pattern: payload?.kind,
+    reps: payload?.reps,
+  });
 }
 
 // Exposed for tests; the hook itself still self-runs when invoked directly.

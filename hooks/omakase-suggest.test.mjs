@@ -223,16 +223,30 @@ test("a skill already shown is not shown again in a later session", () => {
   );
 });
 
-test("the daily budget caps nudges across sessions", () => {
-  const home = freshHome();
-  const skills = ["alpha", "bravo", "delta"].map((w) => ({
+function fourSkills() {
+  return ["alpha", "bravo", "delta", "gamma"].map((w) => ({
     ...ENTRY,
     id: `${w}-helper`,
     name: `${w} helper`,
     description: `Does ${w} things.`,
     tags: [],
   }));
-  const cache = makeCache(skills);
+}
+
+test("no daily cap by default: every new session gets its one nudge", () => {
+  const home = freshHome();
+  const cache = makeCache(fourSkills());
+  const env = { OMAKASE_NUDGES_PER_DAY: "" }; // blank = unset, not "0"
+  const ask = (w, sessionId) => fires(run(`please use the ${w} helper now`, { home, cache, sessionId, env }));
+  for (const [i, w] of ["alpha", "bravo", "delta", "gamma"].entries()) {
+    assert.equal(ask(w, `s${i}`), true, `session ${i + 1} still gets a nudge`);
+  }
+  assert.equal(ask("alpha", "s0"), false, "the per-session cap of 1 still holds");
+});
+
+test("OMAKASE_NUDGES_PER_DAY re-enables a rolling daily cap", () => {
+  const home = freshHome();
+  const cache = makeCache(fourSkills());
   const env = { OMAKASE_NUDGES_PER_DAY: "2" };
   const ask = (w, sessionId) => fires(run(`please use the ${w} helper now`, { home, cache, sessionId, env }));
   assert.equal(ask("alpha", "s1"), true);

@@ -66,3 +66,9 @@ export function findPrunableSkills(
   thresholdDays?: number,
   options?: { starterPackIds?: Set<string> }
 ): PrunableSkill[];
+export function traceEnabled(): boolean;
+export function traceFile(): string;
+export function trace(event: string, fields?: Record<string, unknown>): void;
+export function promptDigest(prompt: unknown): { promptLen: number; promptHash: string };
+export function cwdHash(cwd: unknown): string | undefined;
+export function hookVia(hookUrl?: string): "plugin" | "manual" | "other";

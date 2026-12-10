@@ -211,6 +211,17 @@ test("repetition nudges draw from the shared budget: a second habit in the same 
   assert.notEqual(repeat("mypy src/", 3, home, env), "", "control: with budget it would nudge");
 });
 
+test("no daily cap: four habits found in four different sessions all nudge", () => {
+  const home = freshHome();
+  const docs = ["CHANGELOG.md", "STATUS.md", "ROADMAP.md", "NOTES.md"];
+  docs.forEach((doc, k) => {
+    // Each doc is edited in three separate sessions; the third one is the nudge.
+    let out = "";
+    for (let i = 0; i < 3; i++) out = runEdit(`/repo/${doc}`, home, `sess-${k}-${i}`);
+    assert.notEqual(out, "", `habit ${k + 1} (${doc}) nudges in its own session`);
+  });
+});
+
 test("a bare interpreter running a script is not a task signature", () => {
   assert.deepEqual(signatures("node dist/server.js"), []);
   assert.deepEqual(signatures("python3 scripts/run.py --fast"), []);

@@ -34,6 +34,7 @@ import * as updateSkill from "./tools/update-skill.js";
 import * as doctor from "./tools/doctor.js";
 import * as offer from "./tools/offer.js";
 import { evaluatePromptSubmit, evaluateSessionStart } from "./core/hooks.js";
+import { traceToolCall } from "./core/trace.js";
 import { DEFAULT_CATALOG_URL } from "./catalog/cache.js";
 
 const SERVER_INSTRUCTIONS = [
@@ -165,14 +166,18 @@ async function main(): Promise<void> {
     if (!tool) {
       throw new Error(`unknown tool: ${req.params.name}`);
     }
+    const args = req.params.arguments ?? {};
+    const started = performance.now();
     try {
-      const result = await tool.handle(req.params.arguments ?? {});
+      const result = await tool.handle(args);
+      traceToolCall(tool.name, args, { result }, Math.round(performance.now() - started));
       return {
         content: [
           { type: "text" as const, text: JSON.stringify(result, null, 2) },
         ],
       };
     } catch (e) {
+      traceToolCall(tool.name, args, { error: e }, Math.round(performance.now() - started));
       return {
         isError: true,
         content: [

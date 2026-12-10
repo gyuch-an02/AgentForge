@@ -48,7 +48,7 @@ function loadSessionState(file) {
 export function evaluateSessionStart(ctx = {}) {
   const source = String(ctx.source ?? "startup");
   if (!FRESH_SOURCES.has(source)) {
-    return { shouldNudge: false };
+    return { shouldNudge: false, reason: "not-fresh-source" };
   }
 
   const now = ctx.now ?? Date.now();
@@ -65,7 +65,7 @@ export function evaluateSessionStart(ctx = {}) {
 
   // Cooldown applies consistently to BOTH onboarding and pruning nudges.
   if (cooldownMs > 0 && now - sessionState.lastNudgeAt < cooldownMs) {
-    return { shouldNudge: false };
+    return { shouldNudge: false, reason: "cooldown" };
   }
 
   const { starterPack: pack } = loadHookCatalogIndex();
@@ -107,14 +107,18 @@ export function evaluateSessionStart(ctx = {}) {
 
     return {
       shouldNudge: true,
+      reason: "prune",
       type: "prune",
       skillId: candidate.id,
       additionalContext,
     };
   }
 
-  if (packComplete || !nudgeAllowed(sessionId, now)) {
-    return { shouldNudge: false };
+  if (packComplete) {
+    return { shouldNudge: false, reason: "pack-complete" };
+  }
+  if (!nudgeAllowed(sessionId, now)) {
+    return { shouldNudge: false, reason: "budget" };
   }
 
   const additionalContext =
@@ -135,6 +139,7 @@ export function evaluateSessionStart(ctx = {}) {
 
   return {
     shouldNudge: true,
+    reason: "onboarding",
     type: "onboarding",
     additionalContext,
   };
@@ -156,13 +161,16 @@ export function evaluatePromptSubmit(ctx = {}) {
   }
 
   // Slash commands and `!` shell pass-throughs are instructions to the harness, not a description of work.
-  if (prompt.length < MIN_PROMPT_CHARS || prompt.startsWith("/") || prompt.startsWith("!")) {
-    return { shouldNudge: false };
+  if (prompt.length < MIN_PROMPT_CHARS) {
+    return { shouldNudge: false, reason: "too-short" };
+  }
+  if (prompt.startsWith("/") || prompt.startsWith("!")) {
+    return { shouldNudge: false, reason: "command" };
   }
 
   // Budget first: tiny file lets us skip parsing the multi-MB catalog on most prompts.
   if (!nudgeAllowed(sessionId, now)) {
-    return { shouldNudge: false };
+    return { shouldNudge: false, reason: "budget" };
   }
 
   const minInstalls = envNum("OMAKASE_SUGGEST_MIN_INSTALLS", PROACTIVE_DEFAULTS.minInstalls);
@@ -172,7 +180,7 @@ export function evaluatePromptSubmit(ctx = {}) {
     minStars >= PROACTIVE_DEFAULTS.absoluteMinStars;
   const catalog = useCompactIndex ? loadHookCatalogIndex().proactive : loadCatalogEntries();
   if (catalog.length === 0) {
-    return { shouldNudge: false };
+    return { shouldNudge: false, reason: "no-catalog" };
   }
 
   const repeatMs = envNum("OMAKASE_SUGGEST_REPEAT_DAYS", 30) * DAY_MS;
@@ -182,15 +190,19 @@ export function evaluatePromptSubmit(ctx = {}) {
   const declined = declinedIds();
   const relaxed = ctx.relaxed !== undefined ? Boolean(ctx.relaxed) : hasRecentRepetition(now);
 
+  const gate = { minInstalls, minStars, relaxed };
   const best = pickSuggestion(catalog, prompt, {
-    minInstalls,
-    minStars,
-    relaxed,
+    ...gate,
     skip: (e) =>
       isInstalled(e, installed) || declined.has(e.id) || now - (seen[e.id] ?? 0) < repeatMs,
   });
   if (!best) {
-    return { shouldNudge: false };
+    // "below-gate": nothing in the catalog cleared the quality floor + phrase
+    // match. "skipped": something did, but it is installed, declined, or was
+    // shown within the repeat window. Telling them apart costs a second pass,
+    // so only when someone is tracing.
+    const skipped = ctx.explain === true && pickSuggestion(catalog, prompt, gate) !== null;
+    return { shouldNudge: false, reason: skipped ? "skipped" : "below-gate", relaxed };
   }
 
   if (commit) {
@@ -220,6 +232,8 @@ export function evaluatePromptSubmit(ctx = {}) {
 
   return {
     shouldNudge: true,
+    reason: "suggest",
+    relaxed,
     type: "suggest",
     skillId: e.id,
     additionalContext,

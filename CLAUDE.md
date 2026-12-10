@@ -103,8 +103,11 @@ unless that env is set — tests rely on it.
   `hooks/retrieval.mjs` (quality floor + "prompt names the skill or contains a
   whole synonym phrase") — deliberately stricter than `rank()`, which serves
   explicit `find_skill` searches. Repetition + suggest share one budget
-  (`nudgeAllowed`/`recordNudge` in `hooks/_shared.mjs`: 1 per session, 3 per
-  day). Loosening either needs replay numbers from `scripts/eval-suggest.mjs`. The MCP never
+  (`nudgeAllowed`/`recordNudge` in `hooks/_shared.mjs`: 1 per session, no daily
+  cap unless `OMAKASE_NUDGES_PER_DAY` is set). Loosening either needs replay
+  numbers from `scripts/eval-suggest.mjs --table`. `OMAKASE_TRACE=1` turns on a
+  local trace (`trace()` in `_shared.mjs`, `src/core/trace.ts`; prompt text is
+  never stored) summarized by `scripts/trace-report.mjs`. The MCP never
   auto-installs — approval happens at the LLM layer.
 
 **Plugin packaging (the repo is also a Claude Code plugin + marketplace)**

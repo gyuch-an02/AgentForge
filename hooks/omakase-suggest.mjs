@@ -8,10 +8,11 @@
  * State: ~/.claude/omakase-state/{suggest,nudges,usage}.json. No network, no telemetry.
  * Tunables: OMAKASE_SUGGEST_MIN_INSTALLS / _MIN_STARS (quality floor),
  *           OMAKASE_SUGGEST_REPEAT_DAYS (default 30),
- *           OMAKASE_NUDGES_PER_SESSION / OMAKASE_NUDGES_PER_DAY (shared budget).
+ *           OMAKASE_NUDGES_PER_SESSION (default 1) / OMAKASE_NUDGES_PER_DAY (default
+ *           unlimited) for the shared budget; OMAKASE_TRACE=1 for the local trace.
  */
 
-import { readStdin } from "./_shared.mjs";
+import { readStdin, trace, traceEnabled, promptDigest, cwdHash, hookVia } from "./_shared.mjs";
 import { evaluatePromptSubmit } from "./engine.mjs";
 
 function main() {
@@ -24,10 +25,21 @@ function main() {
   // `null` / a bare number is valid JSON but not a hook payload.
   if (!input || typeof input !== "object") process.exit(0);
 
-  const decision = evaluatePromptSubmit({
-    prompt: String(input.prompt || ""),
-    sessionId: String(input.session_id || "default"),
-    commit: true,
+  const prompt = String(input.prompt || "");
+  const sessionId = String(input.session_id || "default");
+  const started = performance.now();
+  const decision = evaluatePromptSubmit({ prompt, sessionId, commit: true, explain: traceEnabled() });
+  trace("hook:UserPromptSubmit", {
+    session: sessionId,
+    cwd: cwdHash(input.cwd),
+    via: hookVia(),
+    branch: decision.reason,
+    nudge: decision.shouldNudge ? decision.type : undefined,
+    skill: decision.skillId,
+    relaxed: decision.relaxed || undefined,
+    ...promptDigest(prompt),
+    evalMs: Math.round(performance.now() - started),
+    ms: Math.round(performance.now()),
   });
 
   if (decision.shouldNudge && decision.additionalContext) {

@@ -9,7 +9,7 @@
  * Tunables: OMAKASE_SESSION_COOLDOWN_HOURS (default 24; set 0 to fire every start)
  */
 
-import { readStdin } from "./_shared.mjs";
+import { readStdin, trace, cwdHash, hookVia } from "./_shared.mjs";
 import { evaluateSessionStart } from "./engine.mjs";
 
 function main() {
@@ -22,10 +22,20 @@ function main() {
   // `null` / a bare number is valid JSON but not a hook payload.
   if (!input || typeof input !== "object") process.exit(0);
 
-  const decision = evaluateSessionStart({
-    source: String(input.source || "startup"),
-    sessionId: String(input.session_id || "default"),
-    commit: true,
+  const source = String(input.source || "startup");
+  const sessionId = String(input.session_id || "default");
+  const started = performance.now();
+  const decision = evaluateSessionStart({ source, sessionId, commit: true });
+  trace("hook:SessionStart", {
+    session: sessionId,
+    cwd: cwdHash(input.cwd),
+    via: hookVia(),
+    source,
+    branch: decision.reason,
+    nudge: decision.shouldNudge ? decision.type : undefined,
+    skill: decision.skillId,
+    evalMs: Math.round(performance.now() - started),
+    ms: Math.round(performance.now()),
   });
 
   if (decision.shouldNudge && decision.additionalContext) {

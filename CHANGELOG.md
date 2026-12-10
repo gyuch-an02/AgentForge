@@ -10,6 +10,7 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 ## [Unreleased]
 
 ### Changed
+- **No daily nudge cap by default.** The shared budget is now 1 unprompted nudge per session only; the old 3-per-day cap silenced every session after the third on a busy day. `OMAKASE_NUDGES_PER_DAY=<n>` brings back a rolling 24 h cap. A blank value now counts as unset (it used to mean 0, i.e. never nudge). `node scripts/eval-suggest.mjs --table` replays your history under per-session caps 1–3 with and without the day cap.
 - **`find_skill` ranks with a character n-gram index instead of per-call keyword rules (`src/catalog/ngram.ts`, `src/catalog/search.ts`).** The index is built once when the server starts (it was rebuilt on every call) and needs no particle or ending table, so Korean inflections like "크롤링해서" match. On the 34-question set recall@3 goes 18 → 29 and recall@20 24 → 32, empty results 7 → 0, and a query takes about 3 ms instead of about 220 ms. Hooks stay word-level and strict.
 - **`find_skill` returns 15 one-line candidates (`id|description`, `✓` marks verified) and no longer repeats them in a second `rendered` field.** A default call is about 705 tokens instead of about 1,329.
 
@@ -19,6 +20,7 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 ### Added
 - `Entry.when` (bilingual "when to use" lines) with a content-hash cache (`scripts/when-cache.json`) and `npm run generate:when`. The default run only prints a cost estimate; `--run` makes paid model calls and is untested.
 - `npm run eval:v1` replays the 34 questions and 300 inflection variants against `find_skill`.
+- **Opt-in local trace (`OMAKASE_TRACE=1`).** Hooks and the MCP server append one JSON line per hook run and per `find_skill` / `install_skill` / `offer_skill` / `recommend_skills` call to `omakase-state/trace.jsonl` (2 MB, one rotation). Each hook record names the branch it ended in and where the hook file was loaded from (plugin or manual copy). Prompt text is never stored, only its length and a hash. `node scripts/trace-report.mjs` summarizes it.
 
 ## [0.9.4] — 2026-12-08
 

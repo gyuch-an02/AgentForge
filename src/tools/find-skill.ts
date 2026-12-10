@@ -4,6 +4,7 @@ import { search, type SearchResult } from "../catalog/search.js";
 import { getNgramIndex } from "../catalog/ngram.js";
 import { compactLine } from "../catalog/render.js";
 import * as blocklist from "../blocklist.js";
+import { traceFindSkill } from "../core/trace.js";
 import type { Entry } from "../types.js";
 
 export const DEFAULT_LIMIT = 15;
@@ -68,7 +69,9 @@ export async function findCandidates(
 }
 
 export async function handle(args: z.infer<typeof findSkillInput>) {
+  const started = performance.now();
   const { results, total, generatedAt } = await findCandidates(args);
+  traceFindSkill(args.task_description, results, Math.round(performance.now() - started));
   return {
     matches: results.map((r) => compactLine(r.entry)),
     total_in_catalog: total,
