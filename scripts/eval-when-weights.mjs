@@ -2,7 +2,11 @@
 // Runs every retrieval benchmark (v1 34 queries, 300+300 morphology, 56 paired EN/KO) in-process for
 // several ngram parameter sets, so a weight change is judged on all of them at once.
 //   node --import tsx scripts/eval-when-weights.mjs [--catalog f.json] [--json] [--dump name] cfgName ...
-// Configs live in CONFIGS below ("base" = shipped defaults). `--dump name` prints per-query first-relevant ranks.
+// Configs: OMK_CONFIGS='{"name":{"W":{"when":0.4}}}' (JSON of NgramParams overrides); "default" = shipped defaults,
+// "was2" = when weight 2 (the value before job 1403). `--dump name` prints per-query first-relevant ranks.
+// `--catalog f.json` serves another catalog (e.g. `git show c633b53:catalog.json`, which has no `when`).
+// The sweep of other knobs (separate `when` field, idf cap, glue-bigram df filter) ran on commit a86b4a4.
+// HELD_SEED=n changes the seed of the held-out morphology sets.
 import { readFileSync } from "node:fs";
 import { resolve, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -21,10 +25,8 @@ const sample = JSON.parse(readFileSync(join(root, "evals/judges/morph-sample.jso
 
 const mk = (over = {}) => ({ ...DEFAULT_PARAMS, ...over, W: { ...DEFAULT_PARAMS.W, ...(over.W ?? {}) } });
 export const CONFIGS = JSON.parse(process.env.OMK_CONFIGS ?? "null") ?? {
-  base: mk(),
-  when1: mk({ W: { when: 1 } }),
-  when05: mk({ W: { when: 0.5 } }),
-  when0: mk({ W: { when: 0 } }),
+  default: mk(),
+  was2: mk({ W: { when: 2 } }),
 };
 
 const SEEN = ["을 해줘", "를 하고 싶어", "으로 부탁해", "좀 도와줘", "에서 쓸 수 있는 거"];

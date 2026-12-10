@@ -31,37 +31,20 @@ export interface NgramParams {
   K1: number;
   /** BM25 length normalisation, 0 (none) … 1 (full). */
   B: number;
-  /**
-   * "merged": `when` is one more weighted field of the single BM25 bag (weight W.when).
-   * "separate": `when` has its own postings, saturation and length norm, and its BM25 score is
-   * multiplied by W.when and added to the score of the other fields.
-   */
-  whenMode: "merged" | "separate";
-  /** Upper bound on a feature's idf (0 = none): keeps one rare glue-bigram from outweighing a real word. */
-  idfCap: number;
-  /**
-   * whenMode "separate" only: factor applied to the `when` score of an entry that matched nothing
-   * in its other fields (1 = no discount). A `when` sentence is prose, so a lone match there is
-   * weaker evidence than a hit on the name, tags or search terms.
-   */
-  whenOnly: number;
-  /**
-   * A feature of a `when` sentence is only indexed if at least this many entries use it in their
-   * other fields (name, tags, search terms, description). Sentence glue such as "알아", "있을",
-   * "리해" never shows up there, so this drops it without any list of particles or endings.
-   * 0 = index everything.
-   */
-  whenMinDf: number;
 }
 
+// `when` (the one-line purpose, en + ko) is weighted LOW on purpose. It is prose written by a model,
+// so it is full of sentence glue ("…알아보고 싶을 때", "…처리해야 할 때") whose bigrams are rare in the
+// catalog (high idf) and match the verb endings of a conversational query ("…알아보려고 하는데").
+// At weight 2 that glue alone outranked entries whose search_terms matched the real topic
+// (morphology test, uncommon endings: 277 → 259 of 300 in the top 10), and BM25 saturation made one
+// such hit worth nearly as much as a hit on tags or search terms. Swept 0.2–2: 0.3–0.45 is a flat
+// plateau that keeps the Korean gain of the purpose lines and the morphology/v1 recall of the
+// catalog without them; see evals/judges/DESIGN.md §9 and scripts/eval-when-weights.mjs.
 export const DEFAULT_PARAMS: NgramParams = {
-  W: { id: 3, name: 3, tag: 2, term: 2.5, desc: 1, cat: 1.5, when: 2 },
+  W: { id: 3, name: 3, tag: 2, term: 2.5, desc: 1, cat: 1.5, when: 0.4 },
   K1: 1.2,
   B: 0.6,
-  whenMode: "merged",
-  idfCap: 0,
-  whenOnly: 1,
-  whenMinDf: 0,
 };
 
 // Grammar fragments that are pure noise as STANDALONE bigrams of a query (verb
@@ -106,8 +89,6 @@ export interface NgramIndex {
   avg: number;
   N: number;
   params: NgramParams;
-  /** Only in whenMode "separate": the `when` field's own postings and length stats. */
-  when?: { postings: Map<string, number[]>; lens: Float64Array; avg: number };
 }
 
 export interface NgramHit {
@@ -118,83 +99,36 @@ export interface NgramHit {
 
 const idSegs = (id: string) => String(id ?? "").split(/[-_/.]+/).filter(Boolean).join(" ");
 
-function addPostings(postings: Map<string, number[]>, bag: Map<string, number>, doc: number): number {
-  let len = 0;
-  for (const [f, tf] of bag) {
-    len += tf;
-    let p = postings.get(f);
-    if (!p) postings.set(f, (p = []));
-    p.push(doc, tf);
-  }
-  return len;
-}
-
 /** Build the inverted index. O(corpus): ~450 ms for the 5.4k-entry catalog. */
 export function buildNgramIndex(entries: Entry[], params: NgramParams = DEFAULT_PARAMS): NgramIndex {
   const { W } = params;
-  const separate = params.whenMode === "separate";
   const postings = new Map<string, number[]>();
   const lens = new Float64Array(entries.length);
-  const wPostings = new Map<string, number[]>();
-  const wLens = new Float64Array(entries.length);
-  const mainDf = new Map<string, number>();
-  const fieldTexts = (e: Entry) => [idSegs(e.id), e.name, (e.tags ?? []).join(" "), (e.search_terms ?? []).join(" , "), e.category ?? "", e.description ?? ""];
-  if (params.whenMinDf > 0) {
-    for (const e of entries) {
-      for (const f of new Set(fieldTexts(e).flatMap((t) => features(t)))) mainDf.set(f, (mainDf.get(f) ?? 0) + 1);
-    }
-  }
   for (let i = 0; i < entries.length; i++) {
     const e = entries[i]!;
     const bag = new Map<string, number>();
-    const add = (b: Map<string, number>, text: string, w: number, keep?: (f: string) => boolean) => {
-      for (const f of features(text)) if (!keep || keep(f)) b.set(f, (b.get(f) ?? 0) + w);
+    const add = (text: string, w: number) => {
+      for (const f of features(text)) bag.set(f, (bag.get(f) ?? 0) + w);
     };
-    const known = params.whenMinDf > 0 ? (f: string) => (mainDf.get(f) ?? 0) >= params.whenMinDf : undefined;
-    add(bag, idSegs(e.id), W.id);
-    add(bag, e.name, W.name);
-    add(bag, (e.tags ?? []).join(" "), W.tag);
-    add(bag, (e.search_terms ?? []).join(" , "), W.term);
-    add(bag, e.category ?? "", W.cat);
-    const whenText = e.when ? `${e.when.en ?? ""} ${e.when.ko ?? ""}` : "";
-    if (separate) {
-      const wb = new Map<string, number>();
-      add(wb, whenText, 1, known);
-      wLens[i] = addPostings(wPostings, wb, i);
-    } else add(bag, whenText, W.when, known);
-    add(bag, e.description ?? "", W.desc);
-    lens[i] = addPostings(postings, bag, i);
-  }
-  const mean = (a: Float64Array) => a.reduce((x, y) => x + y, 0) / Math.max(1, a.length);
-  return {
-    entries, postings, lens, avg: mean(lens), N: entries.length, params,
-    ...(separate ? { when: { postings: wPostings, lens: wLens, avg: mean(wLens) } } : {}),
-  };
-}
-
-function bm25Add(
-  scores: Map<number, number>,
-  postings: Map<string, number[]>,
-  lens: Float64Array,
-  avg: number,
-  N: number,
-  qf: string[],
-  { K1, B, idfCap }: { K1: number; B: number; idfCap: number },
-  scale: number
-): void {
-  for (const f of qf) {
-    const p = postings.get(f);
-    if (!p) continue;
-    const n = p.length / 2;
-    let idf = Math.log(1 + (N - n + 0.5) / (n + 0.5));
-    if (idfCap > 0 && idf > idfCap) idf = idfCap;
-    for (let j = 0; j < p.length; j += 2) {
-      const d = p[j]!;
-      const tf = p[j + 1]!;
-      const norm = tf + K1 * (1 - B + (B * lens[d]!) / avg);
-      scores.set(d, (scores.get(d) ?? 0) + (scale * idf * tf * (K1 + 1)) / norm);
+    add(idSegs(e.id), W.id);
+    add(e.name, W.name);
+    add((e.tags ?? []).join(" "), W.tag);
+    add((e.search_terms ?? []).join(" , "), W.term);
+    add(e.category ?? "", W.cat);
+    if (e.when) add(`${e.when.en ?? ""} ${e.when.ko ?? ""}`, W.when);
+    add(e.description ?? "", W.desc);
+    let len = 0;
+    for (const [f, tf] of bag) {
+      len += tf;
+      let p = postings.get(f);
+      if (!p) postings.set(f, (p = []));
+      p.push(i, tf);
     }
+    lens[i] = len;
   }
+  let sum = 0;
+  for (const l of lens) sum += l;
+  return { entries, postings, lens, avg: sum / Math.max(1, entries.length), N: entries.length, params };
 }
 
 /** BM25 candidates, best first. `skip` drops entries by index (blocklist) before the cut. */
@@ -205,13 +139,19 @@ export function ngramRank(
 ): NgramHit[] {
   const qf = [...new Set(features(query, { isQuery: true }))];
   if (qf.length === 0) return [];
-  const { K1, B, idfCap, W, whenOnly } = index.params;
+  const { K1, B } = index.params;
   const scores = new Map<number, number>();
-  bm25Add(scores, index.postings, index.lens, index.avg, index.N, qf, { K1, B, idfCap }, 1);
-  if (index.when) {
-    const w = new Map<number, number>();
-    bm25Add(w, index.when.postings, index.when.lens, index.when.avg, index.N, qf, { K1, B, idfCap }, W.when);
-    for (const [d, v] of w) scores.set(d, (scores.get(d) ?? 0) + (scores.has(d) ? v : v * whenOnly));
+  for (const f of qf) {
+    const p = index.postings.get(f);
+    if (!p) continue;
+    const n = p.length / 2;
+    const idf = Math.log(1 + (index.N - n + 0.5) / (n + 0.5));
+    for (let j = 0; j < p.length; j += 2) {
+      const d = p[j]!;
+      const tf = p[j + 1]!;
+      const norm = tf + K1 * (1 - B + (B * index.lens[d]!) / index.avg);
+      scores.set(d, (scores.get(d) ?? 0) + (idf * tf * (K1 + 1)) / norm);
+    }
   }
   const out: NgramHit[] = [];
   for (const [d, s] of scores) {

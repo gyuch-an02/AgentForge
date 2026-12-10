@@ -79,3 +79,50 @@ test("explainMatch names the fields that matched", () => {
   assert.ok(reasons.some((r) => r.startsWith("name:")));
   assert.ok(reasons.some((r) => r.startsWith("description:")));
 });
+
+test("sentence glue in a purpose line cannot outrank a real keyword match", () => {
+  // Query endings ("알아보려고 하는데") produce bigrams (알아, 아보) that also sit in the
+  // model-written `when` prose of unrelated entries. They are rare in the catalog, so with
+  // `when` weighted like a keyword field they beat the entry whose search_terms hold the
+  // actual topic (job 1403: uncommon-ending morphology test 277 → 259 of 300).
+  const filler = Array.from({ length: 40 }, (_, i) =>
+    entry({ id: `filler-${i}`, name: `filler-${i}`, description: `Nothing relevant here ${i}`, search_terms: i % 2 === 0 ? ["분석 도구"] : [] })
+  );
+  const entries = [
+    entry({
+      id: "stats",
+      name: "data-analyst",
+      description: "Analyst helper that explores datasets, summarises distributions, fits regression models, checks assumptions and drafts a report of the findings with tables and charts for the reader",
+      search_terms: ["통계 분석"],
+    }),
+    entry({
+      id: "analytics-patterns",
+      name: "discover-analytics-patterns",
+      description: "Find how tracking is used",
+      when: { en: "to learn how analytics tracking is used in a codebase", ko: "새 이벤트를 추가하기 전에 기존 분석 추적이 어떤 방식으로 쓰이는지 알아보고 싶을 때" },
+    }),
+    entry({
+      id: "ponytail-help",
+      name: "ponytail-help",
+      description: "Help for a tool",
+      when: { en: "to learn the commands of a tool", ko: "도구의 명령어와 사용법을 간단히 알아보고 싶을 때" },
+    }),
+    ...filler,
+  ];
+  const idx = buildNgramIndex(entries);
+  assert.equal(ngramRank(idx, "통계 분석관련해서 알아보려고 하는데")[0]?.entry.id, "stats");
+});
+
+test("a purpose line still finds an entry whose other fields have no Korean", () => {
+  const entries = [
+    entry({
+      id: "pdf-tool",
+      name: "pdf-tool",
+      description: "Read, merge and split PDF files",
+      when: { en: "to merge or split PDF files", ko: "PDF 파일을 합치거나 나누고 싶을 때" },
+    }),
+    entry({ id: "filler", name: "filler", description: "Nothing relevant here" }),
+  ];
+  const idx = buildNgramIndex(entries);
+  assert.equal(ngramRank(idx, "PDF 파일을 합치고 싶어요")[0]?.entry.id, "pdf-tool");
+});
