@@ -382,10 +382,17 @@ Everything Omakase writes stays on your machine:
 |---|---|
 | `$CLAUDE_CONFIG_DIR/skills/<id>/` (default `~/.claude/skills/<id>/`) | Installed skill files |
 | `$CLAUDE_CONFIG_DIR/omakase-state/` | Local hook state (budget, repetition, suggestions, usage, pruning) |
+| `$CLAUDE_CONFIG_DIR/omakase-state/queries.jsonl` | Opt-in query log (only with `CLAUDE_OMAKASE_QUERY_LOG=1`, see below) |
 | `~/.config/claude-omakase/profile.json` | Your profile (role, languages, tools) |
 | `~/.local/share/claude-omakase/installed/` | Install receipts |
 | `~/.local/share/claude-omakase/declined.json` | Permanently declined ("never recommend") skill ids |
 | `~/.cache/claude-omakase/catalog.json` | Cached copy of the published catalog |
+
+### Query log (opt-in, local only)
+
+To see what Claude actually types into `find_skill` and replay it in the evals, set `CLAUDE_OMAKASE_QUERY_LOG=1` in the MCP server's environment (e.g. `"env": { "CLAUDE_OMAKASE_QUERY_LOG": "1" }` in its `mcpServers` entry). It is off by default. Each `find_skill` and `recommend_skills` call (when it searches) adds one line to `$CLAUDE_CONFIG_DIR/omakase-state/queries.jsonl` with the time, an id of the server process (one per session), the query, and the returned ids with rank and score. Each `install_skill` (and an install made from `offer_skill` or the starter-pack picker) adds a line with the id and whether it succeeded. The file is created readable by you only, moves to `queries.jsonl.1` past 2 MB (one old copy kept), and is never sent anywhere. **The query is written by Claude from your conversation, so it can contain parts of what you typed.** Delete the files to clear it.
+
+`node scripts/query-log.mjs` summarizes the log (sentence vs keyword queries, Korean/English/mixed, zero-result rate, search → install). `--export cases.json` writes the distinct queries in a label-ready form for the false-positive contrast set, and `node --import tsx scripts/query-log.mjs --eval cases.json` replays the ones you labeled (`evals/judges/DESIGN.md` §12).
 
 No telemetry. No accounts. Outbound calls happen only for: (1) the catalog refresh (a plain GET of the public `catalog.json` on GitHub, at most every 6 hours; `CLAUDE_OMAKASE_CATALOG_URL=off` disables it), (2) when you approve an install, the skill's directory listing (`api.github.com`) and file downloads, and (3) when drafting a new skill via `propose_new_skill`, existence checks against `registry.npmjs.org` / `pypi.org` for any install command referenced in the draft.
 

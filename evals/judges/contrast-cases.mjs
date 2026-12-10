@@ -14,7 +14,7 @@
 const I = (s) => new RegExp(s, "i");
 const N = (s) => ({ re: new RegExp(s, "i"), name: true });
 
-const T = {
+export const T = {
   FIG: [I("scientific|academic|paper|publication|manuscript|journal|nature"), I("figure|plot|chart|diagram|illustration|visuali")],
   REVIEW: [I("code[- ]review|review(s|ing)? (a |an |the |existing )?(github )?(pull request|pr\\b|diff|code)|(pull request|\\bpr\\b|diff)s? review")],
   TESTGEN: [I("(generat|writ|creat|scaffold)\\w* (\\w+ )?(unit |integration )?(tests?|test cases?)\\b|test generation|test[- ]writ|unit test")],

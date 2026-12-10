@@ -24,6 +24,18 @@ export function claudeCodeSkillsDir(): string {
   return join(claudeConfigDir(), "skills");
 }
 
+// Where the hooks keep their state (hooks/_shared.mjs stateDir()): a different
+// root than omakaseStateDir(). The opt-in query log lives here too, next to the
+// suggest/repetition state it is analysed against.
+export function hookStateDir(): string {
+  return join(claudeConfigDir(), "omakase-state");
+}
+
+export function queryLogPath(): string {
+  // Opt-in (CLAUDE_OMAKASE_QUERY_LOG), see src/query-log.ts.
+  return join(hookStateDir(), "queries.jsonl");
+}
+
 export function omakaseStateDir(): string {
   const base =
     process.env["XDG_DATA_HOME"] ?? join(homedir(), ".local", "share");
