@@ -7,6 +7,7 @@ import * as codeSkills from "../installer/code-skills.js";
 import { installedRecordsDir } from "../paths.js";
 import type { InstalledRecord, UserParam } from "../types.js";
 import { checkRequirements, extractRequirements } from "../prerequisites.js";
+import { logQueryEvent, type InstallVia } from "../query-log.js";
 
 export const installSkillInput = z.object({
   id: z.string().min(1).describe("Catalog entry id to install (from find_skill results)."),
@@ -38,7 +39,24 @@ Behavior:
 
 Returns a human-readable summary plus the receipt path.`;
 
-export async function handle(args: z.infer<typeof installSkillInput>) {
+/**
+ * `via` names the MCP path that asked for the install; only those installs go to
+ * the opt-in query log (src/query-log.ts). The TUI and web UI pass nothing.
+ */
+export async function handle(args: z.infer<typeof installSkillInput>, opts: { via?: InstallVia } = {}) {
+  const via = opts.via;
+  if (!via) return install(args);
+  try {
+    const out = await install(args);
+    logQueryEvent({ type: "install_skill", id: args.id, via, ok: true, force: args.force });
+    return out;
+  } catch (e) {
+    logQueryEvent({ type: "install_skill", id: args.id, via, ok: false, error: (e as Error).message, force: args.force });
+    throw e;
+  }
+}
+
+async function install(args: z.infer<typeof installSkillInput>) {
   const catalog = await load();
   const entry = catalog.entries.find((e) => e.id === args.id);
   if (!entry) {

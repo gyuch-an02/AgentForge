@@ -431,7 +431,30 @@ node evals/judges/embed/e5.mjs build --deps <deps> --text design --out <deps>/ve
 node --import tsx evals/judges/compare-plans.mjs --e5 <deps>/vecs-design.json --deps <deps> --json A E E5only
 ```
 
-## 12. 하루 상한 제거와 훅 실측 기록 (job 1410)
+## 12. 실제 검색어 기록과 다시 재기 (job 1411)
+
+11절 대조 세트의 한계 2번(질문을 모두 실험에서 썼다)을 메우려고, 실제 사용 중 Claude가 find_skill에 넣는 검색어를 쌓는 장치를 붙였다. 기본은 꺼져 있고 MCP 서버 환경 변수 `CLAUDE_OMAKASE_QUERY_LOG=1`일 때만 `<CLAUDE_CONFIG_DIR>/omakase-state/queries.jsonl`에 한 줄씩 쓴다. 밖으로는 아무것도 보내지 않는다.
+
+한 줄의 모양은 다음과 같다.
+
+1. find_skill과 recommend_skills(검색으로 갈 때만): `{v, ts, session, type, query, limit, result_count, top: [{rank, id, score}]}`. recommend_skills에는 검색어가 Claude가 준 맥락인지 저장된 프로필에서 만든 것인지 `query_source`로 붙인다.
+2. 설치: `{v, ts, session, type: "install_skill", id, via, ok, error?}`. `via`는 install_skill, offer_skill, recommend_picker 가운데 하나다. 사람이 TUI나 웹 화면에서 직접 설치한 것은 Claude의 선택이 아니므로 적지 않는다.
+
+`session`은 MCP 서버 프로세스마다 하나다. Claude Code는 세션마다 서버를 새로 띄우므로 사실상 세션 단위로 묶인다. 2MB를 넘으면 `.1`로 옮기고 한 세대만 남긴다. 기록이 실패해도 도구 결과는 그대로이고, 실패 안내는 프로세스당 stderr 한 줄뿐이다.
+
+`scripts/query-log.mjs`가 읽는다.
+
+1. 요약: 문장형과 키워드형 비율, 한국어·영어·혼용 비율, 결과 0개 비율, 검색 뒤 설치로 이어진 비율과 설치된 스킬의 순위. 설치는 같은 세션에서 그보다 앞선 검색 가운데 그 id를 보여 준 마지막 검색에 붙인다.
+2. `--export cases.json`: 서로 다른 검색어마다 사례 하나를 만들고 라벨은 비워 둔다. 사람이 `target`에 11절의 스킬 묶음 키(`contrast-cases.mjs`의 `T`, 예: FIG)를 쓰면 가 질문으로, `target: "none"`과 `fp_family`를 쓰면 나 질문으로 친다.
+3. `node --import tsx scripts/query-log.mjs --eval cases.json`: 라벨이 붙은 사례만 지금 검색으로 다시 돌려 11절과 같은 지표(가 MRR·상위 3, 오탐 상위 3·상위 15)를 문장형과 키워드형으로 나눠 낸다.
+
+문장형과 키워드형은 끝말(요, 줘, 싶어 같은 어미)과 조사, 영어 기능어 개수로 가른다. 11절 대조 세트의 184개 질문에서는 모두 맞게 갈랐다. 실제 검색어에서는 틀리는 경우가 있을 수 있으니 비율은 참고로만 본다.
+
+제안 훅(`hooks/retrieval.mjs`)의 동작은 바꾸지 않았다.
+
+## 13. 하루 상한 제거와 훅 실측 기록 (job 1410)
+
+12절의 검색어 기록(`CLAUDE_OMAKASE_QUERY_LOG=1`, `queries.jsonl`)과 이 절의 기록기(`OMAKASE_TRACE=1`, `trace.jsonl`)는 따로 켜고 끄는 별개 장치다. 검색어 기록은 MCP 검색과 설치만 남겨 검색 품질 재기에 쓰고, 이 기록기는 세 훅과 MCP 호출을 Claude 세션 id로 함께 묶어 훅 경로와 제안 → 검색 → 설치 흐름을 본다. `find_skill` 검색어는 두 곳 모두에 남으므로 한쪽만 필요하면 그쪽만 켠다.
 
 요청은 두 가지였다. 제안을 더 적극적으로 하도록 하루 3번 상한을 없애고, 훅이 실제로 어떤 경로로 몇 번 불리는지 재 보는 것이다. `pickSuggestion`의 품질 문턱은 건드리지 않았다.
 

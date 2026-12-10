@@ -6,6 +6,7 @@ import { compactLine } from "../catalog/render.js";
 import * as blocklist from "../blocklist.js";
 import { traceFindSkill } from "../core/trace.js";
 import type { Entry } from "../types.js";
+import { logQueryEvent } from "../query-log.js";
 
 export const DEFAULT_LIMIT = 15;
 
@@ -72,6 +73,7 @@ export async function handle(args: z.infer<typeof findSkillInput>) {
   const started = performance.now();
   const { results, total, generatedAt } = await findCandidates(args);
   traceFindSkill(args.task_description, results, Math.round(performance.now() - started));
+  logQueryEvent({ type: "find_skill", query: args.task_description, limit: args.limit, results });
   return {
     matches: results.map((r) => compactLine(r.entry)),
     total_in_catalog: total,

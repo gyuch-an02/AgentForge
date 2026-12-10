@@ -36,6 +36,7 @@ import * as offer from "./tools/offer.js";
 import { evaluatePromptSubmit, evaluateSessionStart } from "./core/hooks.js";
 import { traceToolCall } from "./core/trace.js";
 import { DEFAULT_CATALOG_URL } from "./catalog/cache.js";
+import { setQueryLogSession } from "./query-log.js";
 
 const SERVER_INSTRUCTIONS = [
   "Claude Omakase is a proactive skill curator (observe -> pick one -> ask first -> install on approval).",
@@ -78,6 +79,7 @@ async function main(): Promise<void> {
   console.debug = (...args: unknown[]) => console.error(...args);
 
   const serverSessionId = `mcp-${process.pid}-${Date.now()}`;
+  setQueryLogSession(serverSessionId);
   const server = new Server(
     { name: "claude-omakase", version: packageVersion() },
     { capabilities: { tools: {}, prompts: {} }, instructions: SERVER_INSTRUCTIONS }
@@ -103,7 +105,7 @@ async function main(): Promise<void> {
       name: "install_skill",
       description: installSkill.installSkillDescription,
       inputSchema: installSkill.installSkillInput,
-      handle: (args) => installSkill.handle(installSkill.installSkillInput.parse(args)),
+      handle: (args) => installSkill.handle(installSkill.installSkillInput.parse(args), { via: "install_skill" }),
     },
     {
       name: "uninstall_skill",

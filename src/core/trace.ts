@@ -2,7 +2,7 @@
 // the hooks (hooks/_shared.mjs `trace`): <CLAUDE_CONFIG_DIR>/omakase-state/trace.jsonl.
 // Never touches stdout — that is the JSON-RPC stream.
 //
-// What is kept per tool (evals/judges/DESIGN.md §12):
+// What is kept per tool (evals/judges/DESIGN.md §13):
 //   find_skill        the query verbatim (model-written keywords) + top 5 ids and scores
 //   install_skill     id, ok, file count, missing prerequisite count
 //   offer_skill       id, mode (installed / declined / never / ask / ...)

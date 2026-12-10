@@ -18,6 +18,7 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 - **Wrong `search_terms` on docx and other skillsmp entries.** The adapter stored its own seed query as the entry's search terms; it no longer does, and the build strips seed-only terms (1,850 entries cleaned).
 
 ### Added
+- **Opt-in local query log (`CLAUDE_OMAKASE_QUERY_LOG=1`, `src/query-log.ts`).** Records each `find_skill` / `recommend_skills` query with its ranked results and each install that follows to `$CLAUDE_CONFIG_DIR/omakase-state/queries.jsonl` (rotated at 2 MB, never sent anywhere). `scripts/query-log.mjs` summarizes it and exports the real queries as label-ready cases for the contrast evals.
 - `Entry.when` (bilingual "when to use" lines) with a content-hash cache (`scripts/when-cache.json`) and `npm run generate:when`. The default run only prints a cost estimate; `--run` makes paid model calls and is untested.
 - `npm run eval:v1` replays the 34 questions and 300 inflection variants against `find_skill`.
 - **Opt-in local trace (`OMAKASE_TRACE=1`).** Hooks and the MCP server append one JSON line per hook run and per `find_skill` / `install_skill` / `offer_skill` / `recommend_skills` call to `omakase-state/trace.jsonl` (2 MB, one rotation). Each hook record names the branch it ended in and where the hook file was loaded from (plugin or manual copy). Prompt text is never stored, only its length and a hash. `node scripts/trace-report.mjs` summarizes it.

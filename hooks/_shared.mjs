@@ -257,7 +257,7 @@ export function recordNudge(sessionId, kind, now = Date.now()) {
 // does it lead anywhere" can be measured on a real machine. Never sent
 // anywhere, never written to stdout (hook stdout is Claude's input; the MCP
 // server's stdout is the JSON-RPC stream). Prompts are NOT stored: only their
-// length and a short hash (promptDigest). See evals/judges/DESIGN.md §12.
+// length and a short hash (promptDigest). See evals/judges/DESIGN.md §13.
 // ---------------------------------------------------------------------------
 
 const TRACE_MAX_BYTES_DEFAULT = 2 * 1024 * 1024;
