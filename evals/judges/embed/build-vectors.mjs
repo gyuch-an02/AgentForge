@@ -1,4 +1,4 @@
-import { pipeline, env } from "@huggingface/transformers";
+import { pipeline } from "@huggingface/transformers";
 import { readFileSync, writeFileSync } from "node:fs";
 const W="/data3/newhome/gyuch_an02/kairos/state/worktrees/job-1354-exp";
 const cat=JSON.parse(readFileSync(W+"/catalog.json","utf8"));

@@ -6,6 +6,7 @@ const nodeGlobals = {
   URL: "readonly",
   console: "readonly",
   fetch: "readonly",
+  performance: "readonly",
   process: "readonly",
 };
 
@@ -30,7 +31,7 @@ export default [
     },
   },
   {
-    files: ["scripts/**/*.mjs", "hooks/**/*.mjs"],
+    files: ["scripts/**/*.mjs", "hooks/**/*.mjs", "evals/**/*.mjs"],
     languageOptions: {
       ecmaVersion: 2022,
       sourceType: "module",

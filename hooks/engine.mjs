@@ -121,7 +121,7 @@ export function evaluateSessionStart(ctx = {}) {
     "[omakase session-start] A new session just started. If the user's first message already " +
     "asks for a specific skill or describes a recurring manual workflow (e.g., 'every week I...', " +
     "'I always have to...', 'I keep doing X by hand'), skip starter pack onboarding for now and " +
-    "handle that specific workflow directly (call omakase.find_skill with English keywords and " +
+    "handle that specific workflow directly (call omakase.find_skill with core keywords in English and the user's language, and " +
     "serve one matching pick). Otherwise, run the omakase-chef skill's *Session start* routine ONCE: " +
     "call omakase.list_installed_skills and follow its `next_step` field (for a brand-new user or " +
     "starter-pack gap, call omakase.recommend_skills with NO context). Serve at most one nudge; " +

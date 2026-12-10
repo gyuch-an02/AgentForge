@@ -13,7 +13,8 @@ export const findSkillInput = z.object({
     .string()
     .min(1)
     .describe(
-      "Plain-language description of what the user is trying to do. Keywords + a sentence is best."
+      "The core keywords of the user's goal, in English AND the user's language (e.g. Korean), " +
+        "e.g. \"논문 그림 scientific figure publication\". Not the user's whole sentence: its filler words match unrelated skills."
     ),
   // Default 15: candidate generation only has to surface the answer SOMEWHERE in
   // the list — Claude reads every candidate and picks. On the 34-question judge
@@ -23,6 +24,10 @@ export const findSkillInput = z.object({
   limit: z.number().int().min(1).max(20).default(DEFAULT_LIMIT),
 });
 
+// Query guidance: on the false-positive contrast set (evals/judges/contrast-cases.mjs, DESIGN §11) the same
+// intents written as Korean + English keyword lists instead of sentences found the right skill in the top 3
+// for 45 instead of 41 of 46 pairs, and the unrelated request of a pair surfaced the skill it shares a word
+// with in the top 3 for 10 instead of 14 (per pair 26 better / 9 worse, sign test p = 0.006).
 export const findSkillDescription = `Search the federated catalog for Claude skills that would help with a task.
 
 When to call:
@@ -30,7 +35,7 @@ When to call:
   - You (the assistant) notice the user has repeated a similar manual workflow 3+ times in this session — call this proactively without being asked.
   - The user mentions a tool, integration, data source, or workflow that might have a Claude skill.
 
-Returns up to 15 candidates as one line each: "id|description" ("id|✓ description" when verified). The order is only a HINT — you are the judge: READ every description and pick the one that genuinely fits the user's intent, which is often NOT the first line. The query may be in English or Korean (particles and endings are fine). Match the user's actual goal, not surface keywords; an entry whose description is off-topic is the wrong pick even when it is listed first.
+Returns up to 15 candidates as one line each: "id|description" ("id|✓ description" when verified). The order is only a HINT — you are the judge: READ every description and pick the one that genuinely fits the user's intent, which is often NOT the first line. Query with KEYWORDS, not the user's sentence: the nouns and key verb of the goal, in English AND in the user's language (Korean: "논문 그림 scientific figure publication", not "논문에 들어갈 그림을 그리고 싶어요"). Sentence glue (particles, verb endings, "I want to") matches unrelated skills that share a fragment; bilingual keywords find the right skill more often and keep unrelated ones out. Match the user's actual goal, not surface keywords; an entry whose description is off-topic is the wrong pick even when it is listed first.
 
 This is an omakase product: do NOT show the user the list. Choose the SINGLE best match (prefer a ✓ verified one on a genuine tie), serve it with one sentence of WHY, and ask "install it?" — wait for explicit approval before calling install_skill. If none of the candidates actually fit, say so and offer propose_new_skill rather than forcing a weak match.`;
 
