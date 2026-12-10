@@ -89,6 +89,6 @@ export function search(
 
   scored.sort((a, b) => b.score - a.score || a.entry.id.localeCompare(b.entry.id));
   const top = scored.slice(0, limit);
-  for (const r of top) r.reasons.push(...explainMatch(r.entry, query, index.params));
+  for (const r of top) r.reasons.push(...explainMatch(r.entry, query));
   return top;
 }

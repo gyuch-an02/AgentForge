@@ -6,7 +6,8 @@
 // Configs: OMK_CONFIGS='{"name":{"W":{"when":0.4}}}' (JSON of NgramParams overrides); "default" = shipped defaults,
 // "was2" = when weight 2 (the value before job 1403). `--dump name` prints per-query first-relevant ranks.
 // `--catalog f.json` serves another catalog (e.g. `git show c633b53:catalog.json`, which has no `when`).
-// The sweep of other knobs (separate `when` field, idf cap, glue-bigram df filter) ran on commit a86b4a4.
+// The sweep of other knobs (separate `when` field, idf cap, glue-bigram df filter) ran on commit a86b4a4; indexing only
+// the content words of `when` (NgramParams.whenText, kairos-job-1405, DESIGN §10) ran on commit 8b66b8c.
 // HELD_SEED=n changes the seed of the held-out morphology sets.
 import { readFileSync } from "node:fs";
 import { resolve, join } from "node:path";
