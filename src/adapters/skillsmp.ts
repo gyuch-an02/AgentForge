@@ -90,7 +90,9 @@ function requestIntervalMs(): number {
 
 const sleep = (ms: number) => (ms > 0 ? new Promise((r) => setTimeout(r, ms)) : Promise.resolve());
 
-const INTENT_SEEDS = [
+// Exported so the catalog build can strip these from entries that carry ONLY a
+// seed query as `search_terms` (see stripSeedQueryTerms in scripts/catalog-merge.mjs).
+export const INTENT_SEEDS = [
   "browser automation",
   "code review",
   "pull request",
@@ -146,7 +148,6 @@ const INTENT_SEEDS = [
 interface SeedJob {
   q: string;
   category?: string;
-  searchTerm?: string;
 }
 
 interface SkillsmpHit {
@@ -199,7 +200,7 @@ export async function fetch(): Promise<Entry[]> {
       if (hits.length === 0) break;
 
       for (const hit of hits) {
-        const entry = normalize(hit, seed.category, seed.searchTerm);
+        const entry = normalize(hit, seed.category);
         if (!entry) continue;
         keepBest(bySource, skillSourceKey(entry), entry);
       }
@@ -233,14 +234,13 @@ function mergeEntry(primary: Entry, secondary: Entry): Entry {
     ...secondary,
     ...primary,
     tags: dedupe([...(primary.tags ?? []), ...(secondary.tags ?? [])]),
-    search_terms: dedupe([...(primary.search_terms ?? []), ...(secondary.search_terms ?? [])]),
   };
 }
 
 function seedJobs(): SeedJob[] {
   const jobs: SeedJob[] = [
     ...CATEGORY_SEEDS.map((seed) => ({ ...seed })),
-    ...INTENT_SEEDS.map((q) => ({ q, searchTerm: q })),
+    ...INTENT_SEEDS.map((q) => ({ q })),
   ];
   const seen = new Set<string>();
   const unique = jobs.filter((job) => {
@@ -305,7 +305,7 @@ function buildHeaders(): Record<string, string> {
 // we queried under (skillsmp does not echo it per hit), used for the tier-1
 // hierarchy. Returns null when id, description, or a derivable SKILL.md URL is
 // missing.
-export function normalize(hit: SkillsmpHit, category?: string, searchTerm?: string): Entry | null {
+export function normalize(hit: SkillsmpHit, category?: string): Entry | null {
   // The API response is untrusted: a null/non-object element in the skills
   // array must not throw mid-page (the throw would abort the whole adapter).
   if (!hit || typeof hit !== "object") return null;
@@ -352,7 +352,11 @@ export function normalize(hit: SkillsmpHit, category?: string, searchTerm?: stri
   if (typeof hit.stars === "number" && Number.isFinite(hit.stars)) {
     entry.stars = hit.stars;
   }
-  if (searchTerm) entry.search_terms = [searchTerm];
+  // No search_terms here, on purpose. This used to store the SEED QUERY the hit
+  // came back under ("file management" for the docx skill): that is a property of
+  // the search engine's fuzzy ranking, not of the skill, and 1,769 entries ended up
+  // with one wrong term that also kept the LLM enrichment (fills empty only) away.
+  // search_terms come from scripts/enrich-catalog.mjs alone.
 
   return entry;
 }

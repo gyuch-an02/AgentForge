@@ -12,13 +12,16 @@
 import {
   readFileSync,
   writeFileSync,
+  appendFileSync,
   renameSync,
   rmSync,
   mkdirSync,
   existsSync,
   readdirSync,
   statSync,
+  realpathSync,
 } from "node:fs";
+import { createHash } from "node:crypto";
 import { homedir } from "node:os";
 import { join, dirname } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -206,39 +209,199 @@ export function isInstalled(entry, names) {
   );
 }
 
-// ONE budget for every unprompted nudge (suggest + repetition hooks). Each hook
-// used to pace itself, so together they still interrupted ~7 times a session.
-// An omakase chef taps your shoulder once.
-const NUDGES_PER_SESSION = envCount("OMAKASE_NUDGES_PER_SESSION", 1);
-const NUDGES_PER_DAY = envCount("OMAKASE_NUDGES_PER_DAY", 3);
+// Unprompted nudges (session-start, suggest, repetition hooks) are rationed per
+// session, BY KIND, under one session-wide ceiling:
+//
+//   suggest     OMAKASE_SUGGEST_PER_SESSION     (default 1)
+//   repetition  OMAKASE_REPETITION_PER_SESSION  (default 1)
+//   start       onboarding + prune share 1 per session (the SessionStart hook
+//               also has its own 24h cooldown); NOT counted against the
+//               suggest/repetition allowances
+//   total       OMAKASE_NUDGES_PER_SESSION      (default 3) — every kind counts.
+//               0 turns every nudge off (bot profiles); 1 restores the old
+//               single shared budget ("first nudge of any kind wins").
+//
+// One shared budget of 1 let a weak suggestion spend the session's only nudge
+// and silence a real repetition signal, and let onboarding crowd out the first
+// suggestion for a new user (job 1410/1412 measurements, DESIGN.md §13–14).
+// There is no daily cap by default: a day of many short sessions should not go
+// silent after the third one (OMAKASE_NUDGES_PER_DAY re-enables a rolling 24h
+// cap over all kinds).
+//
+// nudges.json keeps the format it always had — {log: [{session, kind, ts}]} —
+// so a file written by an older version reads fine; entries without a known
+// kind still count toward the session total.
 const DAY_MS = 24 * 60 * 60 * 1000;
+const START_KINDS = new Set(["onboarding", "prune"]);
 
 function envCount(name, fallback) {
-  const n = Number(process.env[name]);
+  const raw = process.env[name];
+  // Unset or blank means "use the default" — Number("") is 0, which would
+  // silently turn a blank variable into "never nudge".
+  if (raw === undefined || raw.trim() === "") return fallback;
+  const n = Number(raw);
   return Number.isFinite(n) && n >= 0 ? n : fallback;
+}
+
+/** The budget group a nudge kind is counted in. */
+export function nudgeGroup(kind) {
+  const k = String(kind ?? "");
+  return START_KINDS.has(k) ? "start" : k;
+}
+
+/**
+ * Effective limits, read from the environment on every call (cheap; lets tests
+ * and long-lived processes see changes). Unknown kinds get 1 per session.
+ */
+export function nudgeLimits() {
+  return {
+    session: envCount("OMAKASE_NUDGES_PER_SESSION", 3),
+    day: envCount("OMAKASE_NUDGES_PER_DAY", Infinity),
+    groups: {
+      suggest: envCount("OMAKASE_SUGGEST_PER_SESSION", 1),
+      repetition: envCount("OMAKASE_REPETITION_PER_SESSION", 1),
+      start: 1,
+    },
+  };
 }
 
 const budgetFile = () => join(stateDir(), "nudges.json");
 
 function loadBudget(now) {
   const s = loadJson(budgetFile(), {});
-  const log = Array.isArray(s.log) ? s.log : [];
-  // Rolling 24h, so nothing is keyed on a calendar day / timezone.
-  return { log: log.filter((n) => n && now - n.ts < DAY_MS) };
+  const log = Array.isArray(s?.log) ? s.log : [];
+  // Rolling 24h, so nothing is keyed on a calendar day / timezone. Drop
+  // anything that is not a well-formed record instead of failing on it.
+  return {
+    log: log.filter(
+      (n) => n && typeof n === "object" && Number.isFinite(Number(n.ts)) && now - Number(n.ts) < DAY_MS
+    ),
+  };
 }
 
-/** May a proactive nudge fire for this session right now? Read-only. */
-export function nudgeAllowed(sessionId, now = Date.now()) {
+/**
+ * Why a `kind` nudge may not fire for this session right now, or null if it
+ * may. Read-only. Reasons: "off" (session total is 0), "day", "session",
+ * "kind".
+ */
+export function nudgeBlocked(sessionId, kind, now = Date.now()) {
+  const limits = nudgeLimits();
+  if (limits.session <= 0) return "off";
+  const group = nudgeGroup(kind);
+  const groupLimit = limits.groups[group] ?? 1;
+  if (groupLimit <= 0) return "kind";
   const { log } = loadBudget(now);
-  if (log.length >= NUDGES_PER_DAY) return false;
-  return log.filter((n) => n.session === sessionId).length < NUDGES_PER_SESSION;
+  if (log.length >= limits.day) return "day";
+  const mine = log.filter((n) => n.session === sessionId);
+  if (mine.length >= limits.session) return "session";
+  if (mine.filter((n) => nudgeGroup(n.kind) === group).length >= groupLimit) return "kind";
+  return null;
 }
 
-/** Spend one nudge from the shared budget. */
+/** May a `kind` nudge fire for this session right now? Read-only. */
+export function nudgeAllowed(sessionId, kind, now = Date.now()) {
+  return nudgeBlocked(sessionId, kind, now) === null;
+}
+
+/** Spend one `kind` nudge from this session's budget. */
 export function recordNudge(sessionId, kind, now = Date.now()) {
   const state = loadBudget(now);
   state.log.push({ session: sessionId, kind, ts: now });
   writeStateAtomic(budgetFile(), state);
+}
+
+// ---------------------------------------------------------------------------
+// Opt-in local trace (OMAKASE_TRACE=1). One JSON object per line in
+// <stateDir>/trace.jsonl, recording which hook/tool ran, which branch it ended
+// in, and how long it took — so "does the nudge actually reach the user, and
+// does it lead anywhere" can be measured on a real machine. Never sent
+// anywhere, never written to stdout (hook stdout is Claude's input; the MCP
+// server's stdout is the JSON-RPC stream). Prompts are NOT stored: only their
+// length and a short hash (promptDigest). See evals/judges/DESIGN.md §13.
+// ---------------------------------------------------------------------------
+
+const TRACE_MAX_BYTES_DEFAULT = 2 * 1024 * 1024;
+
+export function traceEnabled() {
+  return process.env["OMAKASE_TRACE"] === "1";
+}
+
+export function traceFile() {
+  return join(stateDir(), "trace.jsonl");
+}
+
+/**
+ * Append one trace record. No-op unless OMAKASE_TRACE=1. When the file passes
+ * OMAKASE_TRACE_MAX_BYTES (default 2 MB) it is rotated to trace.1.jsonl,
+ * replacing the previous rotation — at most ~2x the cap on disk. Best-effort:
+ * a trace failure never breaks the hook or the tool.
+ */
+export function trace(event, fields = {}) {
+  if (!traceEnabled()) return;
+  try {
+    const file = traceFile();
+    mkdirSync(dirname(file), { recursive: true });
+    const max = envCount("OMAKASE_TRACE_MAX_BYTES", TRACE_MAX_BYTES_DEFAULT);
+    try {
+      if (statSync(file).size >= max) renameSync(file, join(dirname(file), "trace.1.jsonl"));
+    } catch {
+      /* no file yet */
+    }
+    const line = JSON.stringify({ ts: new Date().toISOString(), event, pid: process.pid, ...fields });
+    appendFileSync(file, line + "\n", "utf8");
+  } catch {
+    /* best-effort */
+  }
+}
+
+/**
+ * What the trace keeps of a user prompt: its length and the first 16 hex chars
+ * of its sha256 (to count repeats / join against the local history.jsonl at
+ * report time). Never the text itself.
+ */
+export function promptDigest(prompt) {
+  const text = String(prompt ?? "").trim();
+  return {
+    promptLen: [...text].length,
+    promptHash: createHash("sha256").update(text).digest("hex").slice(0, 16),
+  };
+}
+
+/** Short hash of a working directory — lets the report pair hook and MCP events of one project. */
+export function cwdHash(cwd) {
+  if (!cwd) return undefined;
+  return createHash("sha256").update(String(cwd)).digest("hex").slice(0, 10);
+}
+
+/**
+ * Where this hook file was loaded from: "plugin" when it sits under
+ * CLAUDE_PLUGIN_ROOT, "manual" for the ~/.claude/hooks/omakase copy written by
+ * the installer, else "other" (a checkout, a test). Two lines for one event
+ * with different `via` = the hook is registered twice.
+ */
+export function hookVia(hookUrl = import.meta.url) {
+  let file;
+  try {
+    file = fileURLToPath(hookUrl);
+  } catch {
+    return "other";
+  }
+  // import.meta.url is already symlink-resolved; the roots may not be
+  // (a plugins dir symlinked into another profile), so resolve them too.
+  const norm = (p) => {
+    let real = p;
+    try {
+      real = realpathSync(p);
+    } catch {
+      /* keep as given */
+    }
+    return real.replace(/\\/g, "/").replace(/\/+$/, "");
+  };
+  const here = norm(file);
+  const root = process.env["CLAUDE_PLUGIN_ROOT"];
+  if (root && here.startsWith(norm(root) + "/")) return "plugin";
+  if (here.startsWith(norm(join(claudeConfigDir(), "hooks", "omakase")) + "/")) return "manual";
+  return "other";
 }
 
 /** Read + JSON.parse a state file, returning `fallback` on any failure. */

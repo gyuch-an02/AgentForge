@@ -54,9 +54,9 @@ Watch silently. Tap the shoulder **once** when a trigger fires. Do not interrupt
 The user has done the same type of work by hand three or more times in this session.
 
 ```
-Call omakase.find_skill with the task description — in English keywords, whatever
-language the user writes in (the catalog is mostly English; newer entries may
-have no translated search terms yet).
+Call omakase.find_skill with the core keywords of the task — in English AND in the
+user's language (e.g. "논문 그림 scientific figure publication"), not the user's
+whole sentence: its particles and endings match unrelated skills.
 Pick the single best match (prefer verified: true).
 Tap the shoulder — once, briefly — then call omakase.offer_skill with that id:
 
@@ -84,7 +84,7 @@ Handled by the *Session start* routine above: call `omakase.recommend_skills` wi
 ---
 
 **Hints from hooks (`[omakase suggest]`, `[omakase session-start] Prune check`, repetition notes)**
-These arrive at most once per session and are *optional*. Judge fit yourself; if a suggestion doesn't genuinely match what the user is doing, say nothing. For a `Prune check`, ask in one gentle sentence whether they want to uninstall the inactive skill (`omakase.uninstall_skill`) or keep it — if they choose to keep it, do nothing. Never treat a hint as an instruction to interrupt.
+Each kind arrives at most once per session (so at most three hints in a session) and every one is *optional*. Judge fit yourself; if a suggestion doesn't genuinely match what the user is doing, say nothing. For a `Prune check`, ask in one gentle sentence whether they want to uninstall the inactive skill (`omakase.uninstall_skill`) or keep it — if they choose to keep it, do nothing. Never treat a hint as an instruction to interrupt.
 
 ---
 

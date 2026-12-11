@@ -105,7 +105,7 @@ export async function handle(args: z.infer<typeof offerSkillInput>, server: Serv
   }
 
   if (decision === "install") {
-    const r = await installSkill({ id: entry.id, force: false, inputs: {} });
+    const r = await installSkill({ id: entry.id, force: false, inputs: {} }, { via: "offer_skill" });
     return {
       mode: "installed" as const,
       id: entry.id,

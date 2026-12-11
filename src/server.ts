@@ -34,7 +34,9 @@ import * as updateSkill from "./tools/update-skill.js";
 import * as doctor from "./tools/doctor.js";
 import * as offer from "./tools/offer.js";
 import { evaluatePromptSubmit, evaluateSessionStart } from "./core/hooks.js";
+import { traceToolCall } from "./core/trace.js";
 import { DEFAULT_CATALOG_URL } from "./catalog/cache.js";
+import { setQueryLogSession } from "./query-log.js";
 
 const SERVER_INSTRUCTIONS = [
   "Claude Omakase is a proactive skill curator (observe -> pick one -> ask first -> install on approval).",
@@ -77,6 +79,7 @@ async function main(): Promise<void> {
   console.debug = (...args: unknown[]) => console.error(...args);
 
   const serverSessionId = `mcp-${process.pid}-${Date.now()}`;
+  setQueryLogSession(serverSessionId);
   const server = new Server(
     { name: "claude-omakase", version: packageVersion() },
     { capabilities: { tools: {}, prompts: {} }, instructions: SERVER_INSTRUCTIONS }
@@ -102,7 +105,7 @@ async function main(): Promise<void> {
       name: "install_skill",
       description: installSkill.installSkillDescription,
       inputSchema: installSkill.installSkillInput,
-      handle: (args) => installSkill.handle(installSkill.installSkillInput.parse(args)),
+      handle: (args) => installSkill.handle(installSkill.installSkillInput.parse(args), { via: "install_skill" }),
     },
     {
       name: "uninstall_skill",
@@ -165,14 +168,18 @@ async function main(): Promise<void> {
     if (!tool) {
       throw new Error(`unknown tool: ${req.params.name}`);
     }
+    const args = req.params.arguments ?? {};
+    const started = performance.now();
     try {
-      const result = await tool.handle(req.params.arguments ?? {});
+      const result = await tool.handle(args);
+      traceToolCall(tool.name, args, { result }, Math.round(performance.now() - started));
       return {
         content: [
           { type: "text" as const, text: JSON.stringify(result, null, 2) },
         ],
       };
     } catch (e) {
+      traceToolCall(tool.name, args, { error: e }, Math.round(performance.now() - started));
       return {
         isError: true,
         content: [
@@ -272,6 +279,9 @@ async function main(): Promise<void> {
 
   const transport = new StdioServerTransport();
   await server.connect(transport);
+  // Build the search index now (once per catalog) instead of on the first
+  // find_skill call. Fire-and-forget: a missing catalog must not stop the server.
+  void findSkill.warmSearchIndex();
 }
 
 // Minimal Zod → JSON Schema. MCP clients only use a few field types.

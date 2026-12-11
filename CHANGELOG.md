@@ -11,6 +11,25 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ### Fixed
 - **Update detection works.** It compared `version` fields, and no catalog entry has one, so the TUI's Update menu always said "All skills are up to date" and 🔄 never appeared. `doctor_skills` now reports `update_available` when the catalog's install source for a skill differs from the one in its receipt (a new pinned commit, a moved file). The TUI's Update menu lists every Omakase-installed skill still in the catalog, flagged ones first, so a skill that tracks a branch can be re-downloaded too.
+## [0.9.6] — 2026-12-10
+
+### Changed
+- **The nudge budget is per kind, and there is no daily cap by default.** Prompt suggestions and repetition hints each get 1 per session of their own (`OMAKASE_SUGGEST_PER_SESSION`, `OMAKASE_REPETITION_PER_SESSION`), and the session-start nudge (onboarding or prune) gets 1 that uses up neither. `OMAKASE_NUDGES_PER_SESSION` is now the ceiling over all kinds, default 3. Before, every hook shared one nudge per session under a 3-per-day cap: a weak suggestion (a `git diff` prompt drawing diff-intake) blocked the repetition hint later in the same session, a new user's onboarding blocked their first suggestion, and every session after the third on a busy day stayed silent. Replaying history with onboarding, the old default lost 22 of 62 suggestions; the new one keeps all 62 (`evals/judges/DESIGN.md` §14). `OMAKASE_NUDGES_PER_SESSION=0` still turns every nudge off; `=1` restores the old shared budget; `OMAKASE_NUDGES_PER_DAY=<n>` brings back a rolling 24 h cap. A blank value now counts as unset (it used to mean 0, i.e. never nudge). `nudges.json` keeps its format, so state from older versions reads as before. `node scripts/eval-suggest.mjs --table` compares the old and new budgets with onboarding replayed; `--table-day` compares per-session caps 1–3 with and without the day cap.
+- **`find_skill` ranks with a character n-gram index instead of per-call keyword rules (`src/catalog/ngram.ts`, `src/catalog/search.ts`).** The index is built once when the server starts (it was rebuilt on every call) and needs no particle or ending table, so Korean inflections like "크롤링해서" match. On the 34-question set recall@3 goes 18 → 29 and recall@20 24 → 32, empty results 7 → 0, and a query takes about 3 ms instead of about 220 ms. Hooks stay word-level and strict.
+- **Every catalog entry has a bilingual purpose line (`Entry.when`, EN/KO), weighted 0.4 in the index.** At weight 2, sentence endings in a query ("알아보려고") matched rare bigrams in the purpose prose and outranked entries whose search terms held the topic; at 0.4 the v1 MRR goes 0.758 → 0.787. Lines are cached by content hash in `scripts/when-cache.json` (all 5,435 entries). `npm run generate:when` only prints a cost estimate by default; `--run` makes paid model calls and is untested.
+- **`find_skill` returns 15 one-line candidates (`id|description`, `✓` marks verified) and no longer repeats them in a second `rendered` field.** A default call is about 705 tokens instead of about 1,329.
+- **`find_skill`, the chef skill and the session-start text ask Claude for core keywords in English and the user's language.** On the 46-pair false-positive contrast set, unrelated queries that put a wrong skill in the top 3 went 14 → 10 (26 better, 9 worse, p 0.006).
+
+### Fixed
+- **Wrong `search_terms` on docx and other skillsmp entries.** The adapter stored its own seed query as the entry's search terms; it no longer does, and the build strips seed-only terms (1,850 entries cleaned).
+
+### Added
+- **Opt-in local trace (`OMAKASE_TRACE=1`).** Hooks and the MCP server append one JSON line per hook run and per `find_skill` / `install_skill` / `offer_skill` / `recommend_skills` call to `omakase-state/trace.jsonl` (2 MB, one rotation). Each hook record names the branch it ended in and where the hook file was loaded from (plugin or manual copy). Prompt text is never stored, only its length and a hash. `node scripts/trace-report.mjs` summarizes it (calls and latency per path, branch counts, double registration, nudge → search → install).
+- **Opt-in local query log (`CLAUDE_OMAKASE_QUERY_LOG=1`, `src/query-log.ts`).** Records each `find_skill` / `recommend_skills` query with its ranked results and each install that follows to `$CLAUDE_CONFIG_DIR/omakase-state/queries.jsonl` (rotated at 2 MB, never sent anywhere). `scripts/query-log.mjs` summarizes it and exports the real queries as label-ready cases for the contrast evals.
+- **Evals.** `npm run eval:v1` replays the 34 questions and 300 inflection variants against `find_skill`. `evals/judges/` adds the false-positive contrast set (46 same-word query pairs, run in `npm test`), a six-plan index comparison with per-question sign tests, and the design notes behind each choice (`DESIGN.md`). `eslint` now covers `evals/`.
+
+### Docs
+- README states the product plainly up front and adds a research demo; documents the per-kind nudge budget, the trace and the query log.
 
 ## [0.9.5] — 2026-12-09
 

@@ -36,8 +36,20 @@ export function isInstalled(
   entry: { id: string; name?: string },
   names: Set<string>
 ): boolean;
-export function nudgeAllowed(sessionId: string, now?: number): boolean;
-export function recordNudge(sessionId: string, kind: string, now?: number): void;
+export type NudgeKind = "suggest" | "repetition" | "onboarding" | "prune" | (string & {});
+export function nudgeGroup(kind: NudgeKind): string;
+export function nudgeLimits(): {
+  session: number;
+  day: number;
+  groups: Record<string, number>;
+};
+export function nudgeBlocked(
+  sessionId: string,
+  kind: NudgeKind,
+  now?: number
+): "off" | "day" | "session" | "kind" | null;
+export function nudgeAllowed(sessionId: string, kind: NudgeKind, now?: number): boolean;
+export function recordNudge(sessionId: string, kind: NudgeKind, now?: number): void;
 export function usageFile(): string;
 export function pruneFile(): string;
 export function loadSkillUsage(): Record<string, number>;
@@ -66,3 +78,9 @@ export function findPrunableSkills(
   thresholdDays?: number,
   options?: { starterPackIds?: Set<string> }
 ): PrunableSkill[];
+export function traceEnabled(): boolean;
+export function traceFile(): string;
+export function trace(event: string, fields?: Record<string, unknown>): void;
+export function promptDigest(prompt: unknown): { promptLen: number; promptHash: string };
+export function cwdHash(cwd: unknown): string | undefined;
+export function hookVia(hookUrl?: string): "plugin" | "manual" | "other";

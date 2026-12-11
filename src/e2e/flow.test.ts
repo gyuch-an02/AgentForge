@@ -128,8 +128,8 @@ test("omakase end-to-end flow: scan → gap → install → find → propose", a
       limit: 5,
     });
     assert.ok(found.matches.length > 0, "find_skill returns a match for a known task");
-    assert.equal(found.matches[0]?.id, "pr-summarizer", "best match is the relevant skill");
-    assert.match(found.next_step, /single best match/i);
+    assert.ok(found.matches[0]?.startsWith("pr-summarizer|"), "best match is the relevant skill");
+    assert.match(found.next_step, /single best candidate/i);
   }
 
   // 7. No catalog match for a novel workflow → propose_new_skill drafts a file.

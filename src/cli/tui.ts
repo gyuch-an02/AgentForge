@@ -136,9 +136,9 @@ export async function runTui(): Promise<void> {
 
       // Same search path as the MCP find_skill tool — declined skills excluded,
       // same ranking the chef uses.
-      const found = await findSkill.handle({ task_description: query as string, limit: 8 });
+      const found = await findSkill.findCandidates({ task_description: query as string, limit: 8 });
       const installedIds = new Set(health.skills.map((s) => s.id));
-      const candidates = found.matches.filter((m) => !installedIds.has(m.id));
+      const candidates = found.results.map((r) => r.entry).filter((m) => !installedIds.has(m.id));
       if (candidates.length === 0) {
         p.log.info("No matching catalog skills (or all matches are already installed).");
         continue;
