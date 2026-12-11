@@ -9,6 +9,9 @@ Versioning: [Semantic Versioning](https://semver.org/spec/v2.0.0.html)
 
 ## [Unreleased]
 
+### Fixed
+- **Update detection works.** It compared `version` fields, and no catalog entry has one, so the TUI's Update menu always said "All skills are up to date" and 🔄 never appeared. `doctor_skills` now reports `update_available` when the catalog's install source for a skill differs from the one in its receipt (a new pinned commit, a moved file). The TUI's Update menu lists every Omakase-installed skill still in the catalog, flagged ones first, so a skill that tracks a branch can be re-downloaded too.
+
 ## [0.9.6] — 2026-12-10
 
 ### Changed

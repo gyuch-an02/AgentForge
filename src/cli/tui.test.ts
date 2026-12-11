@@ -5,7 +5,7 @@
 
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { statusIcon, catalogCell, renderTable, clipName, tryOp } from "./tui.js";
+import { statusIcon, catalogCell, renderTable, clipName, tryOp, updateCandidates } from "./tui.js";
 import type { SkillHealth } from "../tools/doctor.js";
 
 function health(overrides: Partial<SkillHealth> = {}): SkillHealth {
@@ -16,6 +16,7 @@ function health(overrides: Partial<SkillHealth> = {}): SkillHealth {
     skill_md_empty: false,
     receipt_exists: true,
     in_catalog: true,
+    update_available: false,
     ...overrides,
   };
 }
@@ -33,11 +34,18 @@ test("statusIcon: missing SKILL.md → warning, regardless of other fields", () 
   );
 });
 
-test("statusIcon: an available update (version drift) → 🔄, taking priority over ✅", () => {
-  assert.equal(
-    statusIcon(health({ catalog_version: "2.0.0", installed_version: "1.0.0" })),
-    "🔄"
-  );
+test("statusIcon: an available update → 🔄, taking priority over ✅", () => {
+  assert.equal(statusIcon(health({ update_available: true })), "🔄");
+});
+
+test("updateCandidates: Omakase installs still in the catalog, flagged first; never the user's own", () => {
+  const picks = updateCandidates([
+    health({ id: "tracks-branch" }),
+    health({ id: "mine", receipt_exists: false }),
+    health({ id: "delisted", in_catalog: false }),
+    health({ id: "repinned", update_available: true }),
+  ]);
+  assert.deepEqual(picks.map((s) => s.id), ["repinned", "tracks-branch"]);
 });
 
 test("statusIcon: present SKILL.md but no receipt → the user's own skill, not a warning", () => {
@@ -53,29 +61,15 @@ test("renderTable: an empty SKILL.md is marked '✗ empty', not '✓'", () => {
   assert.match(out, /✗ empty/);
 });
 
-test("statusIcon: equal versions do not trigger the update glyph", () => {
-  assert.equal(
-    statusIcon(health({ catalog_version: "1.0.0", installed_version: "1.0.0" })),
-    "✅"
-  );
-});
-
 test("catalogCell: not in catalog → missing marker", () => {
   assert.equal(catalogCell(health({ in_catalog: false })), "✗ missing");
 });
 
-test("catalogCell: version drift → update marker", () => {
-  assert.equal(
-    catalogCell(health({ catalog_version: "2.0.0", installed_version: "1.0.0" })),
-    "update!"
-  );
+test("catalogCell: update available → update marker", () => {
+  assert.equal(catalogCell(health({ update_available: true })), "update!");
 });
 
-test("catalogCell: in catalog, versions match → ok marker", () => {
-  assert.match(catalogCell(health({ catalog_version: "1.0.0", installed_version: "1.0.0" })), /^✓/);
-});
-
-test("catalogCell: in catalog with no version info → ok marker (not 'update!')", () => {
+test("catalogCell: in catalog, nothing newer → ok marker (not 'update!')", () => {
   assert.match(catalogCell(health()), /^✓/);
 });
 

@@ -4,7 +4,7 @@ import { z } from "zod";
 import { load } from "../catalog/cache.js";
 import { claudeCodeSkillsDir, installedRecordsDir } from "../paths.js";
 import { isInternalSkillId } from "../internal-skills.js";
-import type { InstalledRecord } from "../types.js";
+import type { Entry, InstalledRecord, SkillFile } from "../types.js";
 import { checkRequirements, extractRequirements } from "../prerequisites.js";
 import { parseFrontmatter, readFrontmatterScalar } from "../adapters/github-skills.js";
 
@@ -25,6 +25,8 @@ export interface SkillHealth {
   in_catalog: boolean;
   catalog_version?: string;
   installed_version?: string;
+  /** The catalog now installs this skill from a different source than the receipt recorded. */
+  update_available: boolean;
   requirements?: string[];
   missing_requirements?: string[];
   setup_hints?: string[];
@@ -55,7 +57,7 @@ When to call:
 Reads:
   - ~/.claude/skills/<id>/SKILL.md
   - ~/.local/share/claude-omakase/installed/<id>.json
-  - The current catalog, to report catalog presence and version.`;
+  - The current catalog, to report catalog presence and \`update_available\` (the catalog's source for the skill has moved since install, e.g. a new pinned commit; update_skill re-downloads it, with the user's OK).`;
 
 export async function handle(): Promise<DoctorResult> {
   const catalog = await load();
@@ -120,6 +122,7 @@ export async function handle(): Promise<DoctorResult> {
       in_catalog: catalogEntry !== undefined,
       catalog_version: catalogEntry?.version,
       installed_version: receipts.get(id)?.source_version,
+      update_available: hasNewerSource(receipts.get(id), catalogEntry),
       ...(reqs.length > 0 ? { requirements: reqs } : {}),
       ...(!reqStatus.satisfied ? { missing_requirements: reqStatus.missing } : {}),
       ...(reqStatus.setupHints.length > 0 ? { setup_hints: reqStatus.setupHints } : {}),
@@ -131,6 +134,7 @@ export async function handle(): Promise<DoctorResult> {
   const broken = skills.filter((skill) => skill.status === "broken").length;
   const unmanaged = skills.filter((skill) => skill.status === "unmanaged").length;
   const issues = broken + needsSetup;
+  const updates = skills.filter((skill) => skill.update_available).length;
   const hasMissingEnv = skills.some((skill) =>
     (skill.missing_requirements ?? []).some((m) => m.startsWith("Environment variable"))
   );
@@ -143,13 +147,27 @@ export async function handle(): Promise<DoctorResult> {
     unmanaged,
     issues,
     skills,
-    summary: `${skills.length} skills checked. ${healthy} healthy. ${needsSetup} needs setup. ${broken} broken. ${unmanaged} not installed by Omakase.`,
+    summary: `${skills.length} skills checked. ${healthy} healthy. ${needsSetup} needs setup. ${broken} broken. ${unmanaged} not installed by Omakase.${updates > 0 ? ` ${updates} with a newer source in the catalog.` : ""}`,
     ...(hasMissingEnv
       ? {
           note: "Environment variables are checked against the MCP server process; values defined only in a project .env or interactive shell may not be visible here.",
         }
       : {}),
   };
+}
+
+// Catalog entries carry no `version` (no adapter emits one), so the update
+// signal is the install source itself: a moved commit pin or a relocated file.
+// shortcut: an entry that tracks a branch (.../main/...) keeps its URL when the
+// upstream file changes, so that drift is invisible here; record a content hash
+// in the receipt if it ever needs detecting.
+function hasNewerSource(receipt: InstalledRecord | null | undefined, entry: Entry | undefined): boolean {
+  if (!receipt || !entry) return false;
+  if (entry.version && receipt.source_version && entry.version !== receipt.source_version) return true;
+  const installed = receipt.entry_snapshot?.install?.skill_files;
+  if (!installed) return false;
+  const key = (files: SkillFile[] = []) => JSON.stringify(files.map((f) => [f.source, f.target]));
+  return key(installed) !== key(entry.install.skill_files);
 }
 
 // statSync can race against a concurrent uninstall (exists check passed, file

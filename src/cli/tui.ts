@@ -44,17 +44,23 @@ export async function tryOp(
 export function statusIcon(skill: doctor.SkillHealth): string {
   if (!skill.skill_md_exists || skill.skill_md_empty) return "⚠️ ";
   if (!skill.receipt_exists) return "👤";
-  if (skill.in_catalog && skill.catalog_version && skill.installed_version &&
-      skill.catalog_version !== skill.installed_version) return "🔄";
+  if (skill.update_available) return "🔄";
   if (skill.skill_md_exists && skill.receipt_exists) return "✅";
   return "⚠️ ";
+}
+
+// Every Omakase install still in the catalog can be re-downloaded: a skill that
+// tracks a branch changes upstream without being flagged. Flagged ones first.
+export function updateCandidates(skills: doctor.SkillHealth[]): doctor.SkillHealth[] {
+  return skills
+    .filter((s) => s.receipt_exists && s.in_catalog)
+    .sort((a, b) => Number(b.update_available) - Number(a.update_available));
 }
 
 export function catalogCell(skill: doctor.SkillHealth): string {
   if (!skill.receipt_exists) return "—";
   if (!skill.in_catalog) return "✗ missing";
-  if (skill.catalog_version && skill.installed_version &&
-      skill.catalog_version !== skill.installed_version) return "update!";
+  if (skill.update_available) return "update!";
   return "✓       ";
 }
 
@@ -175,22 +181,16 @@ export async function runTui(): Promise<void> {
     }
 
     if (action === "update") {
-      const updatable = health.skills.filter(
-        (s) =>
-          s.in_catalog &&
-          s.catalog_version &&
-          s.installed_version &&
-          s.catalog_version !== s.installed_version
-      );
+      const updatable = updateCandidates(health.skills);
       if (updatable.length === 0) {
-        p.log.info("All skills are up to date.");
+        p.log.info("No Omakase-installed skills are in the catalog to update.");
         continue;
       }
       const picks = await p.multiselect({
         message: "Select skills to update:",
         options: updatable.map((s) => ({
           value: s.id,
-          label: `${s.id}  (${s.installed_version} → ${s.catalog_version})`,
+          label: s.update_available ? `${s.id}  (newer source in catalog)` : s.id,
         })),
         required: false,
       });
